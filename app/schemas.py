@@ -38,10 +38,19 @@ class SourceItem(BaseModel):
     label: str = ""
 
 
+class ChatTurn(BaseModel):
+    """Single prior conversation turn for optional multi-turn follow-up context."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1)
+    sources: list[SourceItem] = Field(default_factory=list)
+
+
 class AskRequest(BaseModel):
-    """Incoming POST /ask request payload."""
+    """Incoming POST /ask request payload (stateless or optional multi-turn history)."""
 
     question: str
+    history: list[ChatTurn] = Field(default_factory=list)
 
 
 class AskResponse(BaseModel):

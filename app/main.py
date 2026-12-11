@@ -120,7 +120,10 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             )
 
         try:
-            response_model, metrics = qa_engine.answer_with_telemetry(cleaned_question)
+            response_model, metrics = qa_engine.answer_with_telemetry(
+                cleaned_question,
+                history=payload.history,
+            )
         except LLMServiceError as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
@@ -214,7 +217,10 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
 
         def _event_generator() -> Iterator[str]:
             try:
-                response_model, metrics = qa_engine.answer_with_telemetry(cleaned_question)
+                response_model, metrics = qa_engine.answer_with_telemetry(
+                    cleaned_question,
+                    history=payload.history,
+                )
             except LLMServiceError as exc:
                 err_payload = json.dumps({"detail": f"Upstream LLM error: {exc}"})
                 yield f"event: error\ndata: {err_payload}\n\n"

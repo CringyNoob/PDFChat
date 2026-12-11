@@ -16,7 +16,7 @@ from fastembed import TextEmbedding
 from pydantic import BaseModel
 from rank_bm25 import BM25Okapi
 
-from app.schemas import DocumentChunk
+from app.schemas import DocumentChunk, SourceItem
 
 EXPLICIT_TABLE_FIG_RE = re.compile(
     r"\b(Table|Figure)\s+((?:[1-9]|A)\.\d+\.\d+)\b",
@@ -26,6 +26,13 @@ EXPLICIT_EQ_RE = re.compile(r"\(((?:[1-9]|A)\.\d+\.\d+)\)")
 EXPLICIT_SECTION_RE = re.compile(r"\b(?:Section\s+)?((?:[1-9]|A)\.\d+)\b", re.IGNORECASE)
 EXPLICIT_PAGE_RE = re.compile(r"\bpage\s+(\d{1,2})\b", re.IGNORECASE)
 EXPLICIT_DEF_RE = re.compile(r"\bDefinition\s+((?:[1-9]|A)\.\d+\.\d+)\b", re.IGNORECASE)
+FOLLOWUP_CUE_RE = re.compile(
+    r"\b(it|that|this|them|those|instead|simpler|simple|easier|eli5|high school|highschool|"
+    r"example|examples|real[- ]life|summarize|summary|shorter|brief|rephrase|reword|"
+    r"explain|more|detail|details|why|what if|same|above|previous|again)\b",
+    re.IGNORECASE,
+)
+EXAMPLE_CUE_RE = re.compile(r"\b(example|examples|real[- ]life|worked example)\b", re.IGNORECASE)
 
 ML_ABBREVIATIONS: dict[str, str] = {
     "ml": "machine learning",
@@ -207,19 +214,58 @@ class HybridRetriever:
 
         return pinned
 
+    def _match_pinned_source_indices(
+        self,
+        pinned_sources: list[SourceItem] | None,
+        max_pinned: int = 2,
+        include_section_example: bool = False,
+    ) -> set[int]:
+        """Map previous assistant SourceItem citations back to chunk indices."""
+        if not pinned_sources:
+            return set()
+        matched: set[int] = set()
+        pinned_sections: list[str] = []
+        for src in pinned_sources[:max_pinned]:
+            pinned_sections.append(src.section)
+            for idx, chunk in enumerate(self.chunks):
+                if (
+                    chunk.page == src.page
+                    and chunk.type == src.type
+                    and chunk.label == src.label
+                    and chunk.section == src.section
+                ):
+                    matched.add(idx)
+                    break
+
+        if include_section_example:
+            for idx, chunk in enumerate(self.chunks):
+                if chunk.chunk_id.startswith("example_") and chunk.section in pinned_sections:
+                    matched.add(idx)
+                    break
+        return matched
+
     def retrieve(
         self,
         question: str,
         top_k: int = 6,
         candidate_pool: int = 12,
         rrf_k: int = 60,
+        pinned_sources: list[SourceItem] | None = None,
+        context_hint: str = "",
     ) -> list[RetrievedChunk]:
         """Retrieve top_k chunks using FAISS dense + BM25 sparse + Reciprocal Rank Fusion."""
         n_chunks = len(self.chunks)
         if n_chunks == 0:
             return []
 
-        search_query = self.normalize_query(question)
+        normalized_q = self.normalize_query(question)
+        search_query = normalized_q
+        if context_hint.strip():
+            word_count = len(question.split())
+            if word_count <= 14 or FOLLOWUP_CUE_RE.search(question):
+                normalized_hint = self.normalize_query(context_hint.strip())
+                search_query = f"{normalized_q} {normalized_hint}"
+
         pool = min(candidate_pool, n_chunks)
 
         # 1. Dense FAISS cosine search
@@ -247,11 +293,19 @@ class HybridRetriever:
                 bm25_ranks[idx] = rank
                 bm25_scores[idx] = score_val
 
-        # 3. Explicit reference pinning
+        # 3. Explicit reference pinning + carry-forward source pinning for follow-ups
         pinned = self._find_pinned_indices(search_query)
+        wants_example = bool(EXAMPLE_CUE_RE.search(question))
+        carry_pinned = self._match_pinned_source_indices(
+            pinned_sources,
+            max_pinned=2,
+            include_section_example=wants_example,
+        )
 
         # 4. Reciprocal Rank Fusion (RRF)
-        candidate_indices = set(dense_ranks.keys()) | set(bm25_ranks.keys()) | pinned
+        candidate_indices = (
+            set(dense_ranks.keys()) | set(bm25_ranks.keys()) | pinned | carry_pinned
+        )
         scored: list[RetrievedChunk] = []
         for idx in candidate_indices:
             rrf = 0.0
@@ -261,6 +315,8 @@ class HybridRetriever:
                 rrf += 1.0 / (rrf_k + bm25_ranks[idx])
             if idx in pinned:
                 rrf += 0.05
+            if idx in carry_pinned:
+                rrf += 0.035
             scored.append(
                 RetrievedChunk(
                     chunk=self.chunks[idx],

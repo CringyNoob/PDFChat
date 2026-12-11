@@ -68,3 +68,65 @@ def test_typo_and_incomplete_query_normalization(retriever: HybridRetriever) -> 
     norm_oob = retriever.normalize_query("how dose lora finetun rlhf llm")
     assert "lora" in norm_oob
     assert "rlhf" in norm_oob
+
+
+def test_followup_carry_forward_pinning_and_context_hint(retriever: HybridRetriever) -> None:
+    from app.schemas import SourceItem
+
+    # 1. Style follow-up with carry-forward pinned source keeps Turn 1's overfitting chunk
+    prev_overfit = [
+        SourceItem(
+            section="3.3 Flexibility, Underfitting and Overfitting",
+            page=16,
+            type="text",
+            label="",
+        )
+    ]
+    hits_simple = retriever.retrieve(
+        "Explain it in a simpler way as if a high schooler would understand",
+        top_k=5,
+        pinned_sources=prev_overfit,
+        context_hint="What is overfitting?",
+    )
+    assert any(
+        h.chunk.page == 16 and "Overfitting" in h.chunk.raw_content
+        for h in hits_simple
+    )
+
+    # 2. Real-life example follow-up on Bayes' theorem pulls p. 11 medical test example
+    hits_bayes_ex = retriever.retrieve(
+        "Use a real-life example to explain it",
+        top_k=5,
+        pinned_sources=[
+            SourceItem(
+                section="2.2 Probability and Uncertainty",
+                page=11,
+                type="formula",
+                label="(2.2.1)",
+            )
+        ],
+        context_hint="What is Bayes' theorem?",
+    )
+    assert any(
+        h.chunk.page == 11 and "medical test" in h.chunk.raw_content.lower()
+        for h in hits_bayes_ex
+    )
+
+    # 3. Follow-up calculation retains p. 16 house-price worked example
+    hits_house = retriever.retrieve(
+        "What if it is 120 m2 instead?",
+        top_k=5,
+        pinned_sources=[
+            SourceItem(
+                section="3.2 Fitting by Least Squares",
+                page=16,
+                type="text",
+                label="",
+            )
+        ],
+        context_hint="House-price model: 70 m2, 5 years old. Price?",
+    )
+    assert any(
+        h.chunk.page == 16 and "intercept of 40" in h.chunk.raw_content
+        for h in hits_house
+    )

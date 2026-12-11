@@ -9,10 +9,14 @@ from typing import Any
 from google import genai
 from google.genai import types
 
-from app.qa.prompts import SYSTEM_PROMPT, format_chunks_for_prompt
+from app.qa.prompts import (
+    SYSTEM_PROMPT,
+    format_chunks_for_prompt,
+    format_history_for_prompt,
+)
 from app.qa.python_math import MathEvaluationError, UnsafeMathExpressionError, evaluate_math
 from app.retrieval.hybrid_retriever import HybridRetriever, RetrievedChunk
-from app.schemas import AskResponse, DocumentChunk, SourceItem
+from app.schemas import AskResponse, ChatTurn, DocumentChunk, SourceItem
 
 # Gemini 2.5 Flash approximate public pricing per 1M tokens (USD) for telemetry estimates
 FLASH_INPUT_COST_PER_M = 0.15
@@ -78,6 +82,19 @@ def _extract_json_object(raw_text: str) -> dict[str, Any]:
         if brace_match:
             cleaned = brace_match.group(0)
     return json.loads(cleaned)
+
+
+_CHUNK_TAG = r"\[?CHUNK_\d+\]?"
+
+
+def scrub_chunk_tags(text: str) -> str:
+    """Remove internal CHUNK_i identifiers that occasionally leak into answer prose."""
+    cleaned = re.sub(rf"\(\s*{_CHUNK_TAG}(?:\s*,\s*{_CHUNK_TAG})*\s*\)", "", text)
+    cleaned = re.sub(rf"\s*,\s*{_CHUNK_TAG}", "", cleaned)
+    cleaned = re.sub(rf"{_CHUNK_TAG}\s*,\s*", "", cleaned)
+    cleaned = re.sub(_CHUNK_TAG, "", cleaned)
+    cleaned = re.sub(r"\s+([.,;:)])", r"\1", cleaned)
+    return re.sub(r"[ \t]{2,}", " ", cleaned).strip()
 
 
 def build_sources_from_chunk_ids(
@@ -158,11 +175,31 @@ class QAEngine:
                     time.sleep(0.6 * (2**attempt))
         raise LLMServiceError(f"Gemini API request failed: {last_exc}") from last_exc
 
-    def answer_with_telemetry(self, question: str) -> tuple[AskResponse, UsageMetrics]:
+    def answer_with_telemetry(
+        self,
+        question: str,
+        history: list[ChatTurn] | None = None,
+    ) -> tuple[AskResponse, UsageMetrics]:
         """Run retrieval + Gemini tool loop + deterministic citation/abstention enforcement."""
         t0 = time.perf_counter()
+        recent_history = (history or [])[-6:]
+
+        last_user_q = ""
+        last_assistant_sources: list[SourceItem] = []
+        for turn in reversed(recent_history):
+            if not last_user_q and turn.role == "user":
+                last_user_q = turn.content
+            if not last_assistant_sources and turn.role == "assistant" and turn.sources:
+                last_assistant_sources = turn.sources
+            if last_user_q and last_assistant_sources:
+                break
+
+        effective_top_k = max(self.top_k, 5) if recent_history else self.top_k
         retrieved: list[RetrievedChunk] = self.retriever.retrieve(
-            question, top_k=self.top_k
+            question,
+            top_k=effective_top_k,
+            pinned_sources=last_assistant_sources or None,
+            context_hint=last_user_q,
         )
 
         ref_map: dict[str, DocumentChunk] = {}
@@ -173,11 +210,21 @@ class QAEngine:
             chunks_for_prompt.append((ref_id, item.chunk.text))
 
         evidence_block = format_chunks_for_prompt(chunks_for_prompt)
-        user_prompt = (
-            f"Question: {question}\n\n"
-            f"Retrieved textbook excerpts:\n{evidence_block}\n\n"
-            "Respond with the required JSON object."
-        )
+        history_block = format_history_for_prompt(recent_history)
+        if history_block:
+            user_prompt = (
+                f"Recent conversation history (for reference/tone only — all facts must come from [CHUNK_i]):\n"
+                f"{history_block}\n\n"
+                f"Current follow-up question: {question}\n\n"
+                f"Retrieved textbook excerpts:\n{evidence_block}\n\n"
+                "Respond with the required JSON object."
+            )
+        else:
+            user_prompt = (
+                f"Question: {question}\n\n"
+                f"Retrieved textbook excerpts:\n{evidence_block}\n\n"
+                "Respond with the required JSON object."
+            )
 
         config = types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
@@ -236,6 +283,7 @@ class QAEngine:
             lambda m: chr(int(m.group(1), 16)),
             answer_text,
         )
+        answer_text = scrub_chunk_tags(answer_text)
         raw_used_ids = parsed_json.get("used_chunk_ids", [])
         used_ids = [str(cid).strip() for cid in raw_used_ids] if isinstance(raw_used_ids, list) else []
 
@@ -264,7 +312,11 @@ class QAEngine:
         )
         return AskResponse(answer=answer_text, sources=sources), metrics
 
-    def answer(self, question: str) -> AskResponse:
+    def answer(
+        self,
+        question: str,
+        history: list[ChatTurn] | None = None,
+    ) -> AskResponse:
         """Convenience wrapper returning only AskResponse."""
-        resp, _ = self.answer_with_telemetry(question)
+        resp, _ = self.answer_with_telemetry(question, history=history)
         return resp

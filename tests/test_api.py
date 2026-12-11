@@ -211,3 +211,73 @@ def test_phase8_bonus_web_ui_previews_and_streaming() -> None:
         assert "Figure 7.1.1" in body
         assert "event: done" in body
 
+
+def test_followup_history_forwarding_and_zero_compute_empty_gate() -> None:
+    test_app = create_app(Settings(gemini_api_key="test-key"))
+    with TestClient(test_app) as client:
+        mock_qa = MagicMock()
+        mock_qa.answer_with_telemetry.return_value = (
+            AskResponse(
+                answer="In simpler terms, overfitting happens when a model memorises quirks of the training data.",
+                sources=[
+                    SourceItem(
+                        section="3.3 Flexibility, Underfitting and Overfitting",
+                        page=16,
+                        type="text",
+                        label="",
+                    )
+                ],
+            ),
+            UsageMetrics(latency_ms=80.0, prompt_tokens=300, completion_tokens=30, total_tokens=330, estimated_cost_usd=0.000063),
+        )
+        test_app.state.qa_engine = mock_qa
+        test_app.state.startup_error = None
+
+        sample_history = [
+            {"role": "user", "content": "What is overfitting?", "sources": []},
+            {
+                "role": "assistant",
+                "content": "Definition 3.3.1: A model overfits when it learns noise...",
+                "sources": [
+                    {
+                        "section": "3.3 Flexibility, Underfitting and Overfitting",
+                        "page": 16,
+                        "type": "text",
+                        "label": "",
+                    }
+                ],
+            },
+        ]
+
+        # Empty follow-up with non-empty history MUST still block at 400 with ZERO compute
+        empty_resp = client.post(
+            "/ask", json={"question": "   ", "history": sample_history}
+        )
+        assert empty_resp.status_code == 400
+        mock_qa.answer_with_telemetry.assert_not_called()
+
+        # Valid follow-up forwards history cleanly
+        ok_resp = client.post(
+            "/ask",
+            json={
+                "question": "Explain it simpler for a high schooler",
+                "history": sample_history,
+            },
+        )
+        assert ok_resp.status_code == 200
+        assert ok_resp.json()["sources"][0]["page"] == 16
+        call_args = mock_qa.answer_with_telemetry.call_args
+        assert call_args.args[0] == "Explain it simpler for a high schooler"
+        assert len(call_args.kwargs["history"]) == 2
+
+
+def test_internal_chunk_tags_are_scrubbed_from_answers() -> None:
+    from app.qa.engine import scrub_chunk_tags
+
+    assert (
+        scrub_chunk_tags("According to Section 3.2 (PDF Page 16, CHUNK_1), the price is $284,500.")
+        == "According to Section 3.2 (PDF Page 16), the price is $284,500."
+    )
+    assert scrub_chunk_tags("See Table A.1.1 (CHUNK_2, CHUNK_3).") == "See Table A.1.1."
+    assert scrub_chunk_tags("No tags here.") == "No tags here."
+

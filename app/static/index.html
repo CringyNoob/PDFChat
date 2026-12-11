@@ -256,7 +256,8 @@
         <button class="chip" data-q="Loan tree: income above 40k, debt ratio 0.5. Approve?">Figure 7.1.1 (Loan tree)</button>
         <button class="chip" data-q="House-price model: 70 m², 5 years old. Price?">Math (House price)</button>
         <button class="chip" data-q="Does ridge regression set weights to exactly zero?">Table 3.5.1 (False premise)</button>
-        <button class="chip" data-q="How does LoRA fine-tune large language models?">Out-of-book trap</button>
+        <button class="chip" data-q="Explain that in a simpler way as if a high schooler would understand">Follow-up: Simpler</button>
+        <button class="chip" data-q="Use a real-life example from the book to explain it">Follow-up: Book example</button>
       </div>
 
       <div id="messages" class="messages"></div>
@@ -429,6 +430,15 @@
       syncButtonState();
       inputEl.value = "";
 
+      const recentHistory = history
+        .slice(-6)
+        .filter((item) => item && typeof item.text === "string" && item.text.trim().length > 0)
+        .map((item) => ({
+          role: item.role === "bot" ? "assistant" : "user",
+          content: item.text,
+          sources: Array.isArray(item.sources) ? item.sources : [],
+        }));
+
       const userEntry = { role: "user", text: cleaned };
       history.push(userEntry);
       appendMessageElement(userEntry);
@@ -441,7 +451,7 @@
         const resp = await fetch("/ask/stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: cleaned }),
+          body: JSON.stringify({ question: cleaned, history: recentHistory }),
         });
 
         if (!resp.ok) {

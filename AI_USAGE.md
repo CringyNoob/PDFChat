@@ -1,33 +1,68 @@
 # AI Usage Disclosure
 
-Per the NidusLab task guidelines, here is an honest account of how AI tools were used while building this project.
+Per the NidusLab assessment instructions (*"We do not care who typed the code. We care that you understand it. Tell us honestly how you used AI."*), this document explains how AI tools were used, which architectural and product decisions were driven by the developer, which AI suggestions were rejected, and what AI mistakes were caught and fixed.
 
-## 1. AI Tools Used & Purpose
-- **Google Antigravity (Gemini models)** inside the IDE workspace: used as a pair-architect and coding assistant for designing the phased architecture, drafting modular PyMuPDF extraction/retrieval/FastAPI code, writing pytest unit tests, generating initial drafts of the documentation, and visually inspecting cropped figure PNGs to populate `data/processed/figure_descriptions.json`.
+---
 
-## 2. Division of Work (AI-Generated vs. Developer-Driven)
-- **Developer Decisions & Oversight**:
-  - Defined all core architectural constraints, selected the **Gemini Flash (`gemini-3.5-flash-lite`, upgraded from `gemini-2.5-flash` after deprecation `404` and from `gemini-3.5-flash` after hitting its 20 RPD Free Tier ceiling) + local `fastembed` (`BAAI/bge-small-en-v1.5`)** stack, decided on **Option B** equation labels (e.g., `"(2.2.1)"`) for `type: "formula"` sources, and mandated the **zero-compute pre-pipeline empty-input gate** (blocking empty input in both UI and `POST /ask` HTTP `400` before spending any tokens).
-  - Reviewed and approved the phased Implementation Plan before execution, audited extracted tables/figures via `scripts/inspect_extraction.py`, and enforced strict scope gating (completing and verifying Phases 1–7 before optional Phase 8 bonuses).
-- **Mostly AI-Written (Reviewed & Tested)**:
-  - Boilerplate scaffolding (`config.py`, `schemas.py`), PyMuPDF coordinate heuristics (`table_extractor.py`, `figure_extractor.py`, `pdf_parser.py`), AST math interpreter (`python_math.py`), hybrid RRF retriever (`hybrid_retriever.py`), FastAPI endpoints (`main.py`), and unit test files.
+## 1. Which AI Tools Were Used & What For
 
-## 3. One AI Idea Rejected & Why
-- **Rejected Idea**: During initial planning, the AI suggested two choices that I rejected:
-  1. Handling empty questions by letting them return a polite conversational refusal message (and initially leaving formula `label` blank `""`).
-  2. Using an open-ended Python `exec()` or only regex-matched templates for calculations.
-- **Why Rejected**: Allowing empty questions to reach the API response layer wastes tokens/compute on invalid input—so I replaced it with a strict zero-compute pre-pipeline validation block (`400 Bad Request` at the API boundary + client-side submit blocking in the UI). For formulas, I chose Option B (`"(2.2.1)"`) so numbered equations are explicitly traceable in `sources`.
+- **Google Antigravity IDE Agent (Gemini models)**:
+  - Used as a pair-architect and coding assistant to draft the phased implementation plan, scaffold modular PyMuPDF layout parsers (`pdf_parser.py`, `table_extractor.py`, `figure_extractor.py`), implement the `FAISS` + `BM25Okapi` RRF retriever (`hybrid_retriever.py`), build the AST-whitelisted Python calculator (`python_math.py`), wire FastAPI endpoints and the split-pane Web UI (`main.py`, `index.html`), write the 33 `pytest` tests, and draft documentation.
+- **`gemini-3.5-flash-lite` (`google-genai` SDK)**:
+  - Used as the runtime grounded QA + tool-calling engine (`app/qa/engine.py`) and for optional `--refresh-figures` vision transcription of the 18 cropped 300-DPI vector figures (`data/processed/figure_descriptions.json`).
 
-## 4. Mistakes the AI Made & How We Found Them
-1. **White Matplotlib Backgrounds Mistaken for Callout Boxes**:
-   - *What happened*: In `figure_extractor.py`, the AI matched shaded callout boxes using only `abs(fill[0] - 0.99) < 0.03` to detect amber `Key Idea` boxes. Every matplotlib plot has a white background rectangle `(1.0, 1.0, 1.0)` whose red channel (`1.0`) matched `< 0.03`, pushing the figure crop boundary down to the caption and clipping 14 out of 18 plots to ~137 px height while leaking axis ticks into prose blocks.
-   - *How it was found*: Caught immediately by running `pytest tests/test_extraction.py` (`assert pix.height > 150` failed) and inspecting `scripts/inspect_extraction.py` block dumps on PDF p. 16. Fixed by explicitly skipping white `(>0.98, >0.98, >0.98)` fills and checking all 3 RGB channels.
-2. **Table Column & Row-Wrap Bugs (`Table A.1.1` and `Table 8.2.1`)**:
-   - *What happened*: Header-only midpoint estimation split `Linear / logistic re-` across columns in `Table A.1.1`, and a lowercase row-continuation heuristic merged `tanh` into the `Sigmoid` row in `Table 8.2.1`.
-   - *How it was found*: Caught by printing all 15 reconstructed Markdown tables in full during Phase 2 inspection and fixed using 1D all-word gutter projection (`> 9.5 pt`) plus explicit lowercase start handling.
-3. **Windows `hf-xet` Model Download Hang**:
-   - *What happened*: `fastembed`'s initial HuggingFace model download stalled indefinitely at 20% under `hf-xet` on Windows.
-   - *How it was found*: Observed during `build_index` execution and resolved by setting `HF_HUB_DISABLE_XET=1` in `hybrid_retriever.py`, bringing download time down to 2 seconds.
-4. **Deprecated Model ID (`gemini-2.5-flash`) & AFC Warning**:
-   - *What happened*: The initial config targeted `gemini-2.5-flash` and passed a raw Python function to `tools=[...]`, triggering a `404 NOT_FOUND` on live API testing and a `google-genai` AFC warning.
-   - *How it was found*: Caught by running a 1-question live smoke test and initial benchmark run. Fixed by switching to `gemini-3.5-flash-lite`, adding an explicit HTTP timeout, aborting immediately on `PerDay` quota errors, and declaring `evaluate_math` with `types.FunctionDeclaration`.
+---
+
+## 2. Which Parts AI Mostly Wrote vs. Developer-Driven Parts
+
+### Developer-Driven Architecture, Decisions & Iterative QA
+- **Stack & Cost/Quota Architecture**: Selected Gemini Flash (`gemini-3.5-flash-lite` after diagnosing `gemini-2.5-flash` deprecation `404` and `gemini-3.5-flash` 20 RPD free-tier quota limits) paired with **local CPU `fastembed` (`BAAI/bge-small-en-v1.5`)** so indexing and query embeddings consume zero external API quota.
+- **Zero-Compute Empty-Input Gate**: Overrode the initial conversational fallback idea and mandated that empty or whitespace-only inputs be blocked client-side in the UI and rejected synchronously with `HTTP 400 Bad Request` at the top of `POST /ask` and `POST /ask/stream` before touching embeddings, retrieval, or Gemini.
+- **Traceable Formula Citations**: Chose **Option B** equation labels (`"(2.2.1)"`, `"(2.3.1)"`, `"(3.1.1)"`, `"(4.1.1)"`) on `type: "formula"` sources so numbered formulas are explicitly verifiable rather than blank.
+- **Scope Discipline & Dev Workflow**: Gated optional Phase 8 bonus features behind full Phase 1–7 completion, verified Docker containerization end-to-end, and switched back to local `uvicorn --reload` during iterative refinement to avoid unnecessary Docker rebuild overhead.
+- **Hands-On Post-Build Testing & Product Refinements**:
+  1. Identified the `12,901 ms` interactive latency on `Figure 7.1.1` in the Web UI and drove the latency profiling and 6–8× optimization (`thinking_level="MINIMAL"`, `top_k=4`, single-script math batching).
+  2. Tested noisy, incomplete, and misspelled queries (`"wat is data lekege in ml"`), driving the textbook-vocabulary fuzzy query normalizer.
+  3. Identified the lack of multi-turn follow-ups and specified **Strict Book-Only Mode**—allowing reading-level simplification (e.g., for a high schooler) and book-only examples while prohibiting any outside knowledge or invented analogies.
+
+### Mostly AI-Written (Reviewed, Audited & Tested)
+- PyMuPDF coordinate geometry (`table_extractor.py`, `figure_extractor.py`, `pdf_parser.py`), atomic chunker (`chunker.py`), RRF + pinning retrieval logic (`hybrid_retriever.py`), AST arithmetic sandbox (`python_math.py`), FastAPI endpoints + SSE streaming UI (`main.py`, `index.html`), and the `pytest` / `scripts/evaluate.py` harnesses.
+
+---
+
+## 3. AI Ideas Rejected & Why
+
+1. **Polite Conversational Response on Empty Questions (Rejected)**
+   - *AI suggestion*: Early in planning, returning a friendly chatbot reminder explaining what to ask from the textbook when an empty question is submitted.
+   - *Why rejected*: Even a short LLM or pipeline call on empty input wastes tokens and compute on invalid requests. Applying strict software-engineering validation at the boundary (`disabled` submit button in UI + synchronous pre-pipeline `HTTP 400` gate in FastAPI) guarantees zero token cost on bad input.
+
+2. **Two-Step LLM Query-Rewriter for Follow-Up Questions (Rejected)**
+   - *AI option presented during follow-up planning*: Running a separate first Gemini call to rewrite follow-ups like *"Explain it simpler"* into standalone search queries before running retrieval and the main QA Gemini call.
+   - *Why rejected*: A 2-call LLM pipeline would add `+1.5s to +2.5s` latency per follow-up (undoing our latency optimization) and **double free-tier API quota usage**. Instead, I chose **Option 1 (Deterministic Carry-Forward Source Pinning + Single-Call Strict Book-Only Prompt)**, achieving multi-turn follow-ups in `< 1 ms` extra retrieval overhead and a single LLM call while preserving 100% backward compatibility with stateless `POST /ask`.
+
+3. **Unrestricted Python `exec()` or Fixed Regex Math Templates (Rejected)**
+   - *Why rejected*: Raw `exec()` on LLM-generated code is a severe security risk, whereas hardcoded regex templates break on novel multi-step word problems (such as changing disease prevalence in Bayes' theorem or averaging filtered rows from `Table 1.2.1`). A custom `ast` node whitelist (`python_math.py`) gives full multi-step arithmetic flexibility with zero arbitrary code execution risk.
+
+---
+
+## 4. Mistakes the AI Made & How They Were Found
+
+1. **White Matplotlib Plot Backgrounds Mistaken for Shaded Callout Boxes**
+   - *Mistake*: In `figure_extractor.py`, the AI checked `abs(fill[0] - 0.99) < 0.03` (red channel only) to detect amber `Key Idea` boxes above figures. Because Matplotlib plots have a white `(1.0, 1.0, 1.0)` background rectangle (`1.0 - 0.99 = 0.01 < 0.03`), the cropper treated the plot canvas itself as an upper obstacle, clipping 14 of 18 figures down to ~137 px caption strips and leaking plot axis ticks into prose on PDF p. 16.
+   - *How found*: Caught immediately by `pytest tests/test_extraction.py` (`assert pix.height > 150` failed) and inspecting `scripts/inspect_extraction.py`. Fixed by skipping white `(>0.98, >0.98, >0.98)` fills and checking all three RGB channels.
+
+2. **LaTeX `booktabs` Column & Row-Wrap Bugs (`Table A.1.1` & `Table 8.2.1`)**
+   - *Mistake*: Header-midpoint column boundaries split wrapped algorithm names across columns in `Table A.1.1`, and a lowercase continuation heuristic merged the `tanh` row into `Sigmoid` in `Table 8.2.1`.
+   - *How found*: Caught by printing all 15 extracted Markdown tables via `scripts/inspect_extraction.py` before building the index; fixed with 1D all-word gutter projection (`> 9.5 pt` gap) and explicit lowercase start handling.
+
+3. **Typo Retrieval Failure on `"wat is data lekege in ml"`**
+   - *Mistake*: Without query normalization, hybrid FAISS + BM25 search failed to retrieve `Definition 5.1.2 (Data leakage)` on PDF p. 24 when `"leakage"` was misspelled `"lekege"` alongside `"ml"` shorthand, causing a false `"I don't know"`.
+   - *How found*: Caught during live noisy-input testing; fixed by adding `HybridRetriever.normalize_query()` with ML shorthand expansion and stopword-guarded textbook-lexicon fuzzy matching.
+
+4. **Invented `"practice test"` Classroom Analogy During High-Schooler Follow-Up**
+   - *Mistake*: During initial testing of multi-turn follow-ups (*"Explain overfitting in a simpler way as if a high schooler would understand"*), the model introduced a *"practice test vs. real exam"* analogy not present anywhere in *Machine Learning Essentials*, and leaked an internal `(CHUNK_1)` tag in prose.
+   - *How found*: Caught by inspecting live multi-turn outputs against PDF p. 16 word-for-word; fixed by adding explicit anti-analogy and no-`CHUNK_i`-tag rules in `app/qa/prompts.py` plus companion `Worked Example` pinning in `hybrid_retriever.py`.
+
+5. **Default Gemini Thinking Latency (`12.9s`), Deprecated `gemini-2.5-flash` ID & Windows `hf-xet` Hang**
+   - *Mistake*: Initial defaults hit a `404` on deprecated `gemini-2.5-flash`, stalled at 20% downloading `fastembed` weights via `hf-xet` on Windows, and left default Gemini thinking enabled (causing `12.9s` responses on `Figure 7.1.1`).
+   - *How found*: Caught through live Web UI latency telemetry and CLI smoke tests; resolved with `gemini-3.5-flash-lite`, `HF_HUB_DISABLE_XET=1`, and `ThinkingConfig(thinking_level="MINIMAL")`.
