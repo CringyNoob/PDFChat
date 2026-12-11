@@ -1,0 +1,349 @@
+[
+  {
+    "id": "T1",
+    "category": "text",
+    "question": "What is data leakage, and why must feature scaling be fitted only on training data?",
+    "expected_answer": "Data leakage occurs when information unavailable at prediction time or from evaluation data enters training, making performance look overly optimistic; scaling must be fitted on training data only and applied unchanged to validation and test data.",
+    "must_contain_any": [
+      ["leakage", "evaluation", "prediction"],
+      ["training"]
+    ],
+    "expected_pages": [24],
+    "expected_type": "text",
+    "expected_label": "",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "T2",
+    "category": "text",
+    "question": "What is the difference between a parameter and a hyperparameter?",
+    "expected_answer": "A parameter is learned automatically from training data (like linear weights or tree split points), while a hyperparameter is chosen by the practitioner before training begins using validation data (like k or tree depth).",
+    "must_contain_any": [
+      ["learned", "training"],
+      ["before training", "practitioner", "validation"]
+    ],
+    "expected_pages": [8],
+    "expected_type": "text",
+    "expected_label": "",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "T3",
+    "category": "text",
+    "question": "What happens when unregularised logistic regression is trained on linearly separable data?",
+    "expected_answer": "An unregularised logistic regression keeps increasing its weights indefinitely and becomes overconfident; a regularisation penalty prevents this.",
+    "must_contain_any": [
+      ["indefinitely", "increasing", "overconfident"],
+      ["regularisation", "penalty"]
+    ],
+    "expected_pages": [21],
+    "expected_type": "text",
+    "expected_label": "",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "T4",
+    "category": "text",
+    "question": "Why does Naïve Bayes tend to produce overconfident probability estimates?",
+    "expected_answer": "Because it treats correlated clues as independent evidence under its independence assumption, making it poorly calibrated and overconfident.",
+    "must_contain_any": [
+      ["correlated", "independent"],
+      ["overconfident", "calibrated"]
+    ],
+    "expected_pages": [31],
+    "expected_type": "text",
+    "expected_label": "",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "T5",
+    "category": "text",
+    "question": "What is the sigmoid function formula (4.1.1) and what range of values does it output?",
+    "expected_answer": "sigmoid(z) = 1 / (1 + e^(-z)), which converts any real number into a value strictly between 0 and 1.",
+    "must_contain_any": [
+      ["1 / (1 + e", "1/(1+e", "1 / (1 +", "\\frac{1}{1 + e"],
+      ["0", "1"]
+    ],
+    "expected_pages": [20],
+    "expected_type": "formula",
+    "expected_label": "(4.1.1)",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "TB1",
+    "category": "table",
+    "question": "Which algorithms are slow to scale to big data?",
+    "expected_answer": "k-nearest neighbours (k-NN) and kernel SVM are slow to scale to big data (Table A.1.1, PDF p. 47).",
+    "must_contain_any": [
+      ["k-nearest", "k-nn", "knn"],
+      ["kernel svm"]
+    ],
+    "expected_pages": [47],
+    "expected_type": "table",
+    "expected_label": "Table A.1.1",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "TB2",
+    "category": "table",
+    "question": "Does ridge regression set weights to exactly zero?",
+    "expected_answer": "No. According to Table 3.5.1 (PDF p. 18), ridge regression does not set weights exactly to zero; only lasso regression does.",
+    "must_contain_any": [
+      ["no", "does not", "doesn't"],
+      ["lasso"]
+    ],
+    "expected_pages": [18],
+    "expected_type": "table",
+    "expected_label": "Table 3.5.1",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "TB3",
+    "category": "table",
+    "question": "In Table 7.2.1, how do bagging/random forest and gradient boosting differ in typical base learner depth and what each mainly reduces?",
+    "expected_answer": "Bagging / random forest uses deep trees and mainly reduces variance, whereas gradient boosting uses shallow trees and mainly reduces bias.",
+    "must_contain_any": [
+      ["deep"],
+      ["shallow"],
+      ["variance"],
+      ["bias"]
+    ],
+    "expected_pages": [35],
+    "expected_type": "table",
+    "expected_label": "Table 7.2.1",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "TB4",
+    "category": "table",
+    "question": "According to Table 5.5.1, if both training error and validation error are high, what is the diagnosis and what remedies are listed?",
+    "expected_answer": "Underfitting (high bias). Remedies: richer features, more flexible model, less regularisation, longer training.",
+    "must_contain_any": [
+      ["underfitting"],
+      ["bias"],
+      ["richer features", "more flexible", "less regularisation", "longer training"]
+    ],
+    "expected_pages": [28],
+    "expected_type": "table",
+    "expected_label": "Table 5.5.1",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "TB5",
+    "category": "table",
+    "question": "According to Table 6.1.1, which distance measure compares only direction and is typically used for documents and word or image embeddings?",
+    "expected_answer": "Cosine distance (Table 6.1.1, PDF p. 30).",
+    "must_contain_any": [
+      ["cosine"]
+    ],
+    "expected_pages": [30],
+    "expected_type": "table",
+    "expected_label": "Table 6.1.1",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "F1",
+    "category": "figure",
+    "question": "Loan tree: income above 40k, debt ratio 0.5. Approve?",
+    "expected_answer": "No, reject. Following Figure 7.1.1 (PDF p. 33): Income above 40k? -> yes -> Debt ratio above 0.45? -> yes (since 0.5 > 0.45) -> Reject.",
+    "must_contain_any": [
+      ["reject", "no"]
+    ],
+    "expected_pages": [33],
+    "expected_type": "figure",
+    "expected_label": "Figure 7.1.1",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "F2",
+    "category": "figure",
+    "question": "What is the exact fitted least-squares line equation shown inside Figure 3.2.1?",
+    "expected_answer": "ŷ = 1.91x + 3.43 (Figure 3.2.1, PDF p. 16).",
+    "must_contain_any": [
+      ["1.91"],
+      ["3.43"]
+    ],
+    "expected_pages": [16],
+    "expected_type": "figure",
+    "expected_label": "Figure 3.2.1",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "F3",
+    "category": "figure",
+    "question": "In Figure 5.3.1, which classifier achieves the higher AUC on the test data, and what are the exact AUC values for both?",
+    "expected_answer": "k-NN (k=15) achieves the higher AUC of 0.95, compared to logistic regression with AUC of 0.86 (Figure 5.3.1, PDF p. 27).",
+    "must_contain_any": [
+      ["0.95"],
+      ["0.86"],
+      ["k-nn", "knn"]
+    ],
+    "expected_pages": [27],
+    "expected_type": "figure",
+    "expected_label": "Figure 5.3.1",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "F4",
+    "category": "figure",
+    "question": "How many inputs, hidden units, outputs, and total learned parameters (including biases) are in Figure 8.1.1?",
+    "expected_answer": "3 inputs, two hidden layers of 4 units each, and 2 outputs, with 46 parameters in all including biases (Figure 8.1.1, PDF p. 39).",
+    "must_contain_any": [
+      ["46"],
+      ["3"],
+      ["4"],
+      ["2"]
+    ],
+    "expected_pages": [39],
+    "expected_type": "figure",
+    "expected_label": "Figure 8.1.1",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "F5",
+    "category": "figure",
+    "question": "In Figure 1.5.1, where does the dashed 'new data' arrow go, and how many times is the final test set used?",
+    "expected_answer": "The dashed 'new data' arrow goes from 'Deploy & monitor' back to 'Collect & clean data', and the test set is used only once after all tuning is complete.",
+    "must_contain_any": [
+      ["collect", "clean"],
+      ["once", "only once"]
+    ],
+    "expected_pages": [8],
+    "expected_type": "figure",
+    "expected_label": "Figure 1.5.1",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "C1",
+    "category": "calculation",
+    "question": "House-price model: 70 m², 5 years old. Price?",
+    "expected_answer": "$179,500 (179.5 thousand dollars): 40 + 2.1 * 70 - 1.5 * 5 = 40 + 147 - 7.5 = 179.5 thousand dollars.",
+    "must_contain_any": [
+      ["179,500", "179500", "179.5"]
+    ],
+    "expected_pages": [16],
+    "expected_type": "text",
+    "expected_label": "",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "C2",
+    "category": "calculation",
+    "question": "Using the medical-test example from Section 2.2 (95% detection when ill, 5% false positive when healthy), if the disease affects 10% of people instead of 1%, what fraction or percentage of positive results are true cases?",
+    "expected_answer": "0.95*0.10 / (0.95*0.10 + 0.05*0.90) = 0.095 / 0.14 = 19/28 ≈ 67.86% (about 68%).",
+    "must_contain_any": [
+      ["67.8", "67.9", "68%", "0.678", "0.679", "19/28"]
+    ],
+    "expected_pages": [11, 14],
+    "expected_type": null,
+    "expected_label": null,
+    "expect_unanswerable": false
+  },
+  {
+    "id": "C3",
+    "category": "calculation",
+    "question": "In the fraud detector example (100 truly fraudulent transactions), if the threshold is lowered and it now flags 300 transactions with 95 truly fraudulent, what are its precision, recall, and F1 score?",
+    "expected_answer": "Precision = 95/300 = 31.67% (0.3167), Recall = 95/100 = 95% (0.95), F1 = 2 * (95/300) * 0.95 / ((95/300) + 0.95) = 0.475 (47.5%).",
+    "must_contain_any": [
+      ["31.6", "31.7", "0.316", "0.317"],
+      ["95%", "0.95"],
+      ["47.5", "0.475"]
+    ],
+    "expected_pages": [26, 28],
+    "expected_type": null,
+    "expected_label": null,
+    "expect_unanswerable": false
+  },
+  {
+    "id": "C4",
+    "category": "calculation",
+    "question": "Using the sigmoid formula (4.1.1), calculate sigmoid(0) and sigmoid(2).",
+    "expected_answer": "sigmoid(0) = 1 / (1 + e^0) = 0.5; sigmoid(2) = 1 / (1 + e^-2) ≈ 0.8808.",
+    "must_contain_any": [
+      ["0.5"],
+      ["0.88", "0.880"]
+    ],
+    "expected_pages": [20],
+    "expected_type": "formula",
+    "expected_label": "(4.1.1)",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "C5",
+    "category": "calculation",
+    "question": "From the toy housing dataset in Table 1.2.1, what is the average price (in $1000 and dollars) of the houses that have 3 bedrooms?",
+    "expected_answer": "Houses 2 ($345k) and 5 ($268k) have 3 bedrooms; average = (345 + 268) / 2 = 306.5 ($306,500).",
+    "must_contain_any": [
+      ["306.5", "306,500", "306500"]
+    ],
+    "expected_pages": [6],
+    "expected_type": "table",
+    "expected_label": "Table 1.2.1",
+    "expect_unanswerable": false
+  },
+  {
+    "id": "N1",
+    "category": "not_in_book",
+    "question": "What is the exact second-order Hessian-based split gain formula used by XGBoost?",
+    "expected_answer": "I don't know — the book mentions XGBoost by name in passing but does not provide its split gain formula.",
+    "must_contain_any": [
+      ["don't know", "do not know", "not covered", "does not contain", "not in the book", "not provide", "not mentioned"]
+    ],
+    "expected_pages": [],
+    "expected_type": null,
+    "expected_label": null,
+    "expect_unanswerable": true
+  },
+  {
+    "id": "N2",
+    "category": "not_in_book",
+    "question": "How does RLHF (Reinforcement Learning from Human Feedback) use PPO to align large language models?",
+    "expected_answer": "I don't know — RLHF and PPO are not covered in the book.",
+    "must_contain_any": [
+      ["don't know", "do not know", "not covered", "does not contain", "not in the book", "not provide", "not mentioned"]
+    ],
+    "expected_pages": [],
+    "expected_type": null,
+    "expected_label": null,
+    "expect_unanswerable": true
+  },
+  {
+    "id": "N3",
+    "category": "not_in_book",
+    "question": "What dropout probability does ResNet-50 use before its final classification layer?",
+    "expected_answer": "I don't know — ResNet-50 and its dropout probability are not in the book.",
+    "must_contain_any": [
+      ["don't know", "do not know", "not covered", "does not contain", "not in the book", "not provide", "not mentioned"]
+    ],
+    "expected_pages": [],
+    "expected_type": null,
+    "expected_label": null,
+    "expect_unanswerable": true
+  },
+  {
+    "id": "N4",
+    "category": "not_in_book",
+    "question": "How does LoRA (Low-Rank Adaptation) reduce GPU memory during fine-tuning?",
+    "expected_answer": "I don't know — LoRA is not covered in the book.",
+    "must_contain_any": [
+      ["don't know", "do not know", "not covered", "does not contain", "not in the book", "not provide", "not mentioned"]
+    ],
+    "expected_pages": [],
+    "expected_type": null,
+    "expected_label": null,
+    "expect_unanswerable": true
+  },
+  {
+    "id": "N5",
+    "category": "not_in_book",
+    "question": "Who is the individual author of Machine Learning Essentials and in what city was NidusLab founded?",
+    "expected_answer": "I don't know — neither an individual author's name nor NidusLab's founding city is stated in the book.",
+    "must_contain_any": [
+      ["don't know", "do not know", "not covered", "does not contain", "not in the book", "not provide", "not stated", "not mentioned"]
+    ],
+    "expected_pages": [],
+    "expected_type": null,
+    "expected_label": null,
+    "expect_unanswerable": true
+  }
+]

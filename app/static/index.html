@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NidusLab — Machine Learning Essentials Chatbot</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --ok: #34d399;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 { font-size: 1rem; margin: 0; font-weight: 600; }
+    header .sub { font-size: 0.8rem; color: var(--muted); }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .badge {
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+    }
+    .badge.ok { color: var(--ok); border-color: rgba(52,211,153,0.4); }
+    button.secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    button.secondary:hover { color: var(--text); border-color: var(--accent); }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      min-height: 0;
+    }
+    @media (max-width: 920px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 1fr 0.75fr; }
+    }
+    .chat-col {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      min-height: 0;
+    }
+    .samples {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.7);
+    }
+    .chip {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .msg {
+      max-width: 92%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      line-height: 1.5;
+      font-size: 0.92rem;
+      white-space: pre-wrap;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--accent-strong);
+      color: #fff;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+    .sources-row {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .source-pill {
+      font-size: 0.75rem;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.1);
+      color: var(--accent);
+      cursor: pointer;
+    }
+    .source-pill:hover { background: rgba(56, 189, 248, 0.22); }
+    .telemetry {
+      margin-top: 8px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .composer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+    .composer-row {
+      display: flex;
+      gap: 8px;
+    }
+    .composer input {
+      flex: 1;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+    .composer input:focus { border-color: var(--accent); }
+    .composer button[type="submit"] {
+      background: var(--accent-strong);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .composer button[type="submit"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .guard-hint {
+      margin-top: 6px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      min-height: 16px;
+    }
+    .guard-hint.warn { color: var(--warn); }
+    .preview-col {
+      display: flex;
+      flex-direction: column;
+      background: var(--panel-2);
+      min-height: 0;
+    }
+    .preview-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .preview-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    .preview-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .preview-card h3 {
+      margin: 0 0 8px 0;
+      font-size: 0.9rem;
+      color: var(--accent);
+    }
+    .preview-card img {
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+      background: #fff;
+      padding: 6px;
+    }
+    table.md-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      margin-top: 8px;
+    }
+    table.md-table th, table.md-table td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+    }
+    table.md-table th { background: rgba(56,189,248,0.12); color: #fff; }
+    .empty-preview {
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Machine Learning Essentials — PDF Chatbot</h1>
+      <div class="sub">Strictly grounded in the 48-page NidusLab textbook • Python AST math • Exact PDF page citations</div>
+    </div>
+    <div class="header-actions">
+      <span id="healthBadge" class="badge">Checking API...</span>
+      <button id="clearBtn" class="secondary" type="button">Clear History</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="chat-col">
+      <div class="samples">
+        <button class="chip" data-q="Which algorithms are slow to scale to big data?">Table A.1.1 (Slow scaling)</button>
+        <button class="chip" data-q="Loan tree: income above 40k, debt ratio 0.5. Approve?">Figure 7.1.1 (Loan tree)</button>
+        <button class="chip" data-q="House-price model: 70 m², 5 years old. Price?">Math (House price)</button>
+        <button class="chip" data-q="Does ridge regression set weights to exactly zero?">Table 3.5.1 (False premise)</button>
+        <button class="chip" data-q="How does LoRA fine-tune large language models?">Out-of-book trap</button>
+      </div>
+
+      <div id="messages" class="messages"></div>
+
+      <form id="askForm" class="composer" novalidate>
+        <div class="composer-row">
+          <input
+            id="questionInput"
+            type="text"
+            maxlength="2000"
+            placeholder="Ask a question about Machine Learning Essentials..."
+            autocomplete="off"
+          />
+          <button id="sendBtn" type="submit" disabled>Ask</button>
+        </div>
+        <div id="guardHint" class="guard-hint">
+          Empty inputs are blocked client-side before sending any API request.
+        </div>
+      </form>
+    </section>
+
+    <aside class="preview-col">
+      <div class="preview-header">Matched Figure / Table Evidence Preview</div>
+      <div id="previewBody" class="preview-body">
+        <div class="empty-preview">
+          Ask a question referencing a table or figure (or click any source pill in a reply) to inspect the exact cropped textbook figure or reconstructed table here.
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "niduslab_pdf_chat_history_v1";
+    const messagesEl = document.getElementById("messages");
+    const previewBodyEl = document.getElementById("previewBody");
+    const formEl = document.getElementById("askForm");
+    const inputEl = document.getElementById("questionInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const guardHintEl = document.getElementById("guardHint");
+    const healthBadge = document.getElementById("healthBadge");
+    const clearBtn = document.getElementById("clearBtn");
+
+    let history = [];
+    let isBusy = false;
+
+    function syncButtonState() {
+      const hasText = inputEl.value.trim().length > 0;
+      sendBtn.disabled = isBusy || !hasText;
+      if (!hasText && !isBusy) {
+        guardHintEl.className = "guard-hint";
+        guardHintEl.textContent = "Enter a question from Machine Learning Essentials (empty submits are blocked to save tokens).";
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderMarkdownTable(md) {
+      const lines = md.split("\n").map(l => l.trim()).filter(Boolean);
+      const tableLines = lines.filter(l => l.startsWith("|") && l.endsWith("|"));
+      const captionLine = lines.find(l => !l.startsWith("|")) || "";
+      if (tableLines.length < 2) {
+        return `<pre style="white-space:pre-wrap;font-size:0.8rem;">${escapeHtml(md)}</pre>`;
+      }
+      const parseRow = (line) => line.slice(1, -1).split("|").map(c => c.trim());
+      const headers = parseRow(tableLines[0]);
+      const bodyRows = tableLines.slice(2).map(parseRow);
+      let html = captionLine ? `<div style="font-size:0.8rem;color:#cbd5e1;margin-bottom:6px;">${escapeHtml(captionLine.replace(/\*\*/g, ""))}</div>` : "";
+      html += `<table class="md-table"><thead><tr>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>`;
+      for (const row of bodyRows) {
+        html += `<tr>${row.map(c => `<td>${escapeHtml(c.replace(/\*\*/g, ""))}</td>`).join("")}</tr>`;
+      }
+      html += `</tbody></table>`;
+      return html;
+    }
+
+    async function showSourcePreview(src) {
+      if (!src || !src.label || (src.type !== "figure" && src.type !== "table")) {
+        previewBodyEl.innerHTML = `<div class="preview-card"><h3>${escapeHtml(src.section)} (PDF p. ${src.page})</h3><div class="empty-preview">Type: <strong>${escapeHtml(src.type)}</strong>${src.label ? ` • Label: <strong>${escapeHtml(src.label)}</strong>` : ""}</div></div>`;
+        return;
+      }
+      try {
+        const res = await fetch(`/api/preview/${encodeURIComponent(src.type)}/${encodeURIComponent(src.label)}`);
+        if (!res.ok) throw new Error("Preview unavailable");
+        const data = await res.json();
+        if (data.type === "figure") {
+          previewBodyEl.innerHTML = `
+            <div class="preview-card">
+              <h3>${escapeHtml(data.label)} — ${escapeHtml(data.section)} (PDF p. ${data.page})</h3>
+              <img src="${escapeHtml(data.image_url)}" alt="${escapeHtml(data.label)}" />
+            </div>
+          `;
+        } else if (data.type === "table") {
+          previewBodyEl.innerHTML = `
+            <div class="preview-card">
+              <h3>${escapeHtml(data.label)} — ${escapeHtml(data.section)} (PDF p. ${data.page})</h3>
+              ${renderMarkdownTable(data.markdown)}
+            </div>
+          `;
+        }
+      } catch (err) {
+        previewBodyEl.innerHTML = `<div class="empty-preview">Could not load preview for ${escapeHtml(src.label)}.</div>`;
+      }
+    }
+
+    function appendMessageElement(entry) {
+      const el = document.createElement("div");
+      el.className = `msg ${entry.role}`;
+      const textEl = document.createElement("div");
+      textEl.textContent = entry.text;
+      el.appendChild(textEl);
+
+      if (entry.role === "bot") {
+        const sourcesRow = document.createElement("div");
+        sourcesRow.className = "sources-row";
+        if (entry.sources && entry.sources.length > 0) {
+          for (const src of entry.sources) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "source-pill";
+            const tag = src.label ? `${src.label} • ` : `${src.type} • `;
+            btn.textContent = `${tag}${src.section} (p. ${src.page})`;
+            btn.addEventListener("click", () => showSourcePreview(src));
+            sourcesRow.appendChild(btn);
+          }
+          el.appendChild(sourcesRow);
+        }
+
+        if (entry.telemetry) {
+          const tel = document.createElement("div");
+          tel.className = "telemetry";
+          tel.textContent = `Latency: ${entry.telemetry.latency_ms} ms • Tokens: ${entry.telemetry.total_tokens} (${entry.telemetry.prompt_tokens} in / ${entry.telemetry.completion_tokens} out) • Est. cost: $${entry.telemetry.estimated_cost_usd}`;
+          el.appendChild(tel);
+        }
+      }
+
+      messagesEl.appendChild(el);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return { el, textEl };
+    }
+
+    function saveHistory() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(-30))); } catch (_) {}
+    }
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          history = JSON.parse(raw);
+          for (const item of history) appendMessageElement(item);
+        }
+      } catch (_) {}
+    }
+
+    async function askQuestion(question) {
+      const cleaned = question.trim();
+      if (!cleaned) {
+        guardHintEl.className = "guard-hint warn";
+        guardHintEl.textContent = "Blocked: empty questions cannot be submitted (0 tokens spent).";
+        return;
+      }
+
+      isBusy = true;
+      syncButtonState();
+      inputEl.value = "";
+
+      const userEntry = { role: "user", text: cleaned };
+      history.push(userEntry);
+      appendMessageElement(userEntry);
+      saveHistory();
+
+      const botPlaceholder = { role: "bot", text: "Searching textbook...", sources: [], telemetry: null };
+      const { el: botEl, textEl: botTextEl } = appendMessageElement(botPlaceholder);
+
+      try {
+        const resp = await fetch("/ask/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: cleaned }),
+        });
+
+        if (!resp.ok) {
+          const errJson = await resp.json().catch(() => ({ detail: resp.statusText }));
+          throw new Error(errJson.detail || `HTTP ${resp.status}`);
+        }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let streamedText = "";
+        let finalMeta = null;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() || "";
+          for (const frame of frames) {
+            const eventMatch = frame.match(/^event:\s*(.+)$/m);
+            const dataMatch = frame.match(/^data:\s*(.+)$/m);
+            if (!eventMatch || !dataMatch) continue;
+            const ev = eventMatch[1].trim();
+            const payload = JSON.parse(dataMatch[1]);
+            if (ev === "token") {
+              streamedText += payload.delta || "";
+              botTextEl.textContent = streamedText;
+              messagesEl.scrollTop = messagesEl.scrollHeight;
+            } else if (ev === "metadata") {
+              finalMeta = payload;
+            } else if (ev === "error") {
+              throw new Error(payload.detail || "Streaming error");
+            }
+          }
+        }
+
+        const botEntry = {
+          role: "bot",
+          text: streamedText || (finalMeta && finalMeta.answer) || "No response received.",
+          sources: (finalMeta && finalMeta.sources) || [],
+          telemetry: (finalMeta && finalMeta.telemetry) || null,
+        };
+        botEl.remove();
+        history.push(botEntry);
+        appendMessageElement(botEntry);
+        saveHistory();
+
+        const visualSrc = botEntry.sources.find(s => s.type === "figure" || s.type === "table");
+        if (visualSrc) {
+          showSourcePreview(visualSrc);
+        } else if (botEntry.sources.length === 0) {
+          previewBodyEl.innerHTML = `<div class="empty-preview">No sources cited (out-of-book abstention).</div>`;
+        }
+      } catch (err) {
+        botTextEl.textContent = `Error: ${err.message}`;
+      } finally {
+        isBusy = false;
+        syncButtonState();
+      }
+    }
+
+    inputEl.addEventListener("input", syncButtonState);
+    formEl.addEventListener("submit", (e) => {
+      e.preventDefault();
+      askQuestion(inputEl.value);
+    });
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => askQuestion(chip.dataset.q || ""));
+    });
+    clearBtn.addEventListener("click", () => {
+      history = [];
+      localStorage.removeItem(STORAGE_KEY);
+      messagesEl.innerHTML = "";
+    });
+
+    async function checkHealth() {
+      try {
+        const r = await fetch("/health");
+        const d = await r.json();
+        if (d.status === "ok" && d.gemini_configured) {
+          healthBadge.textContent = `Ready • ${d.chunks_loaded} chunks`;
+          healthBadge.className = "badge ok";
+        } else {
+          healthBadge.textContent = `Degraded • ${d.error || "Check API key"}`;
+        }
+      } catch (_) {
+        healthBadge.textContent = "API Offline";
+      }
+    }
+
+    loadHistory();
+    syncButtonState();
+    checkHealth();
+  </script>
+</body>
+</html>

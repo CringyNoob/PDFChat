@@ -1,0 +1,12 @@
+services:
+  chatbot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: niduslab-pdf-chatbot:latest
+    container_name: niduslab-pdf-chatbot
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

@@ -1,0 +1,10 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.git/
+.gitignore
+*.log
+NidusLab_AI_Software_Engineer_Intern_Task.pdf

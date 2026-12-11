@@ -1,0 +1,223 @@
+"""Hybrid retriever combining FAISS dense vectors, BM25 lexical scoring, and RRF."""
+
+import json
+import os
+import re
+from pathlib import Path
+
+# Prevent hf_xet hangs on Windows during initial fastembed model download
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
+import faiss
+import numpy as np
+from fastembed import TextEmbedding
+from pydantic import BaseModel
+from rank_bm25 import BM25Okapi
+
+from app.schemas import DocumentChunk
+
+EXPLICIT_TABLE_FIG_RE = re.compile(
+    r"\b(Table|Figure)\s+((?:[1-9]|A)\.\d+\.\d+)\b",
+    re.IGNORECASE,
+)
+EXPLICIT_EQ_RE = re.compile(r"\(((?:[1-9]|A)\.\d+\.\d+)\)")
+EXPLICIT_SECTION_RE = re.compile(r"\b(?:Section\s+)?((?:[1-9]|A)\.\d+)\b", re.IGNORECASE)
+EXPLICIT_PAGE_RE = re.compile(r"\bpage\s+(\d{1,2})\b", re.IGNORECASE)
+EXPLICIT_DEF_RE = re.compile(r"\bDefinition\s+((?:[1-9]|A)\.\d+\.\d+)\b", re.IGNORECASE)
+
+
+class RetrievedChunk(BaseModel):
+    """Retrieved document chunk with dense, sparse, and fused RRF scores."""
+
+    chunk: DocumentChunk
+    rrf_score: float
+    dense_score: float = 0.0
+    bm25_score: float = 0.0
+
+
+def tokenize_for_bm25(text: str) -> list[str]:
+    """Tokenize text preserving hyphenated terms, decimals, and split sub-tokens."""
+    lowered = text.lower().replace("−", "-").replace("–", "-")
+    raw_tokens = re.findall(r"[a-z0-9]+(?:[.\-/][a-z0-9]+)*", lowered)
+    tokens: list[str] = []
+    for tok in raw_tokens:
+        tokens.append(tok)
+        if "-" in tok:
+            tokens.append(tok.replace("-", ""))
+            tokens.extend(part for part in tok.split("-") if part)
+    return tokens
+
+
+class Embedder:
+    """Thin wrapper over fastembed returning L2-normalized float32 embeddings."""
+
+    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5") -> None:
+        self.model_name = model_name
+        cache_dir = os.environ.get("FASTEMBED_CACHE_PATH") or None
+        self._model = TextEmbedding(model_name=model_name, cache_dir=cache_dir)
+
+    def embed_texts(self, texts: list[str]) -> np.ndarray:
+        """Embed a batch of documents/queries into L2-normalized float32 vectors."""
+        if not texts:
+            return np.zeros((0, 0), dtype=np.float32)
+        vectors = np.array(list(self._model.embed(texts)), dtype=np.float32)
+        norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+        norms = np.where(norms == 0.0, 1.0, norms)
+        return (vectors / norms).astype(np.float32)
+
+    def embed_query(self, query: str) -> np.ndarray:
+        """Embed a single query string into shape (1, dim)."""
+        return self.embed_texts([query])
+
+
+def load_chunks_from_json(chunks_path: Path) -> list[DocumentChunk]:
+    """Load serialized DocumentChunk list from JSON."""
+    raw = json.loads(chunks_path.read_text(encoding="utf-8"))
+    return [DocumentChunk.model_validate(item) for item in raw]
+
+
+def save_chunks_to_json(chunks: list[DocumentChunk], chunks_path: Path) -> None:
+    """Persist DocumentChunk list to JSON."""
+    chunks_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = [chunk.model_dump() for chunk in chunks]
+    chunks_path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+
+class HybridRetriever:
+    """In-memory FAISS + BM25 hybrid retriever with explicit reference pinning and RRF."""
+
+    def __init__(
+        self,
+        chunks: list[DocumentChunk],
+        faiss_index: faiss.Index,
+        embedder: Embedder,
+    ) -> None:
+        if len(chunks) != faiss_index.ntotal:
+            raise ValueError(
+                f"Chunk count ({len(chunks)}) does not match FAISS index size ({faiss_index.ntotal})."
+            )
+        self.chunks = chunks
+        self.chunks_by_id: dict[str, DocumentChunk] = {
+            c.chunk_id: c for c in chunks
+        }
+        self.faiss_index = faiss_index
+        self.embedder = embedder
+
+        tokenized_corpus = [tokenize_for_bm25(c.text) for c in chunks]
+        self._bm25 = BM25Okapi(tokenized_corpus)
+
+    @classmethod
+    def from_disk(
+        cls,
+        chunks_path: Path,
+        faiss_index_path: Path,
+        embedding_model: str,
+    ) -> "HybridRetriever":
+        """Load persisted chunks JSON and FAISS index from disk."""
+        if not chunks_path.exists():
+            raise FileNotFoundError(f"Chunks file not found: {chunks_path}")
+        if not faiss_index_path.exists():
+            raise FileNotFoundError(f"FAISS index not found: {faiss_index_path}")
+
+        chunks = load_chunks_from_json(chunks_path)
+        index = faiss.read_index(str(faiss_index_path))
+        embedder = Embedder(model_name=embedding_model)
+        return cls(chunks=chunks, faiss_index=index, embedder=embedder)
+
+    def _find_pinned_indices(self, question: str) -> set[int]:
+        """Detect explicit Table/Figure/Equation/Definition/Section/Page mentions."""
+        pinned: set[int] = set()
+
+        explicit_labels = {
+            f"{m.group(1).capitalize()} {m.group(2)}"
+            for m in EXPLICIT_TABLE_FIG_RE.finditer(question)
+        }
+        explicit_eqs = {f"({m.group(1)})" for m in EXPLICIT_EQ_RE.finditer(question)}
+        explicit_defs = {f"Definition {m.group(1)}" for m in EXPLICIT_DEF_RE.finditer(question)}
+        explicit_secs = {m.group(1) for m in EXPLICIT_SECTION_RE.finditer(question)}
+        explicit_pages = {
+            int(m.group(1))
+            for m in EXPLICIT_PAGE_RE.finditer(question)
+            if 1 <= int(m.group(1)) <= 48
+        }
+
+        for idx, chunk in enumerate(self.chunks):
+            if chunk.label and (chunk.label in explicit_labels or chunk.label in explicit_eqs):
+                pinned.add(idx)
+            elif any(d in chunk.raw_content for d in explicit_defs):
+                pinned.add(idx)
+            elif explicit_secs and any(chunk.section.startswith(sec + " ") for sec in explicit_secs):
+                pinned.add(idx)
+            elif chunk.page in explicit_pages:
+                pinned.add(idx)
+
+        return pinned
+
+    def retrieve(
+        self,
+        question: str,
+        top_k: int = 6,
+        candidate_pool: int = 12,
+        rrf_k: int = 60,
+    ) -> list[RetrievedChunk]:
+        """Retrieve top_k chunks using FAISS dense + BM25 sparse + Reciprocal Rank Fusion."""
+        n_chunks = len(self.chunks)
+        if n_chunks == 0:
+            return []
+
+        pool = min(candidate_pool, n_chunks)
+
+        # 1. Dense FAISS cosine search
+        query_vec = self.embedder.embed_query(question)
+        dense_scores_arr, dense_indices_arr = self.faiss_index.search(query_vec, pool)
+        dense_ranks: dict[int, int] = {}
+        dense_scores: dict[int, float] = {}
+        for rank, (idx, score) in enumerate(
+            zip(dense_indices_arr[0].tolist(), dense_scores_arr[0].tolist()),
+            start=1,
+        ):
+            if idx >= 0:
+                dense_ranks[idx] = rank
+                dense_scores[idx] = float(score)
+
+        # 2. Sparse BM25 lexical search
+        q_tokens = tokenize_for_bm25(question)
+        bm25_all = self._bm25.get_scores(q_tokens) if q_tokens else np.zeros(n_chunks)
+        bm25_order = np.argsort(-bm25_all)[:pool]
+        bm25_ranks: dict[int, int] = {}
+        bm25_scores: dict[int, float] = {}
+        for rank, idx in enumerate(bm25_order.tolist(), start=1):
+            score_val = float(bm25_all[idx])
+            if score_val > 0.0:
+                bm25_ranks[idx] = rank
+                bm25_scores[idx] = score_val
+
+        # 3. Explicit reference pinning
+        pinned = self._find_pinned_indices(question)
+
+        # 4. Reciprocal Rank Fusion (RRF)
+        candidate_indices = set(dense_ranks.keys()) | set(bm25_ranks.keys()) | pinned
+        scored: list[RetrievedChunk] = []
+        for idx in candidate_indices:
+            rrf = 0.0
+            if idx in dense_ranks:
+                rrf += 1.0 / (rrf_k + dense_ranks[idx])
+            if idx in bm25_ranks:
+                rrf += 1.0 / (rrf_k + bm25_ranks[idx])
+            if idx in pinned:
+                rrf += 0.05
+            scored.append(
+                RetrievedChunk(
+                    chunk=self.chunks[idx],
+                    rrf_score=rrf,
+                    dense_score=dense_scores.get(idx, 0.0),
+                    bm25_score=bm25_scores.get(idx, 0.0),
+                )
+            )
+
+        scored.sort(key=lambda item: (-item.rrf_score, -item.dense_score, -item.bm25_score))
+        return scored[:top_k]

@@ -1,0 +1,541 @@
+[
+  {
+    "id": "T1",
+    "category": "text",
+    "question": "What is data leakage, and why must feature scaling be fitted only on training data?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Section 5.1 (PDF Page 24), data leakage occurs when information that would not be available at prediction time, or information from the evaluation data, finds its way into training, which makes a model appear far better than it really is. A classic example is calculating feature averages for scaling on the full dataset before splitting it. Feature scaling must be fitted on the training portion only because every step that learns anything from data must avoid learning from validation or test sets; otherwise, information from the evaluation data leaks into the training process.",
+    "sources": [
+      {
+        "section": "5.1 Splitting the Data",
+        "page": 24,
+        "type": "text",
+        "label": ""
+      }
+    ],
+    "latency_ms": "3369.31",
+    "prompt_tokens": "2163",
+    "completion_tokens": "153",
+    "estimated_cost_usd": "0.000416"
+  },
+  {
+    "id": "T2",
+    "category": "text",
+    "question": "What is the difference between a parameter and a hyperparameter?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Section 1.6 (PDF Page 8), the difference is:\n- A parameter is an internal setting of a model whose value is learned automatically from the training data (such as the weights of a linear model or the split points of a decision tree).\n- A hyperparameter (Definition 1.6.1) is a setting chosen by the practitioner before training begins that controls the learning process or the flexibility of the model (such as the number of neighbours consulted, the depth of a tree, or the strength of a penalty). Hyperparameters are chosen by comparing performance on held-out validation data, never on the final test data.",
+    "sources": [
+      {
+        "section": "1.6 Parameters and Hyperparameters",
+        "page": 8,
+        "type": "text",
+        "label": ""
+      }
+    ],
+    "latency_ms": "1719.1",
+    "prompt_tokens": "1951",
+    "completion_tokens": "176",
+    "estimated_cost_usd": "0.000398"
+  },
+  {
+    "id": "T3",
+    "category": "text",
+    "question": "What happens when unregularised logistic regression is trained on linearly separable data?",
+    "status_code": 200,
+    "passed": false,
+    "answer_ok": false,
+    "citation_ok": true,
+    "answer": "According to Section 4.2 (PDF Page 21), when unregularised logistic regression is trained on linearly separable data, it keeps increasing its weights indefinitely, becoming overconfident.",
+    "sources": [
+      {
+        "section": "4.2 Training a Classifier",
+        "page": 21,
+        "type": "text",
+        "label": ""
+      }
+    ],
+    "latency_ms": "1234.51",
+    "prompt_tokens": "2230",
+    "completion_tokens": "81",
+    "estimated_cost_usd": "0.000383"
+  },
+  {
+    "id": "T4",
+    "category": "text",
+    "question": "Why does Naïve Bayes tend to produce overconfident probability estimates?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "Naïve Bayes tends to produce overconfident probability estimates because it treats correlated clues as independent evidence (Section 6.2 Naïve Bayes, PDF Page 31).",
+    "sources": [
+      {
+        "section": "6.2 Naïve Bayes",
+        "page": 31,
+        "type": "text",
+        "label": ""
+      }
+    ],
+    "latency_ms": "1038.93",
+    "prompt_tokens": "1602",
+    "completion_tokens": "80",
+    "estimated_cost_usd": "0.000288"
+  },
+  {
+    "id": "T5",
+    "category": "text",
+    "question": "What is the sigmoid function formula (4.1.1) and what range of values does it output?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Section 4.1 (PDF Page 20), formula (4.1.1) for the sigmoid function is:\n\nsigmoid(z) = 1 / (1 + e^(-z))\n\nThe book states that the sigmoid function converts any real number into a value strictly between 0 and 1.",
+    "sources": [
+      {
+        "section": "4.1 Logistic Regression",
+        "page": 20,
+        "type": "formula",
+        "label": "(4.1.1)"
+      },
+      {
+        "section": "4.1 Logistic Regression",
+        "page": 20,
+        "type": "text",
+        "label": ""
+      }
+    ],
+    "latency_ms": "4707.85",
+    "prompt_tokens": "1915",
+    "completion_tokens": "116",
+    "estimated_cost_usd": "0.000357"
+  },
+  {
+    "id": "TB1",
+    "category": "table",
+    "question": "Which algorithms are slow to scale to big data?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Table A.1.1 in Section A.1 Algorithm Selection Guide (PDF Page 47), the algorithms that are slow to scale to big data are k-nearest neighbours and kernel SVM.",
+    "sources": [
+      {
+        "section": "A.1 Algorithm Selection Guide",
+        "page": 47,
+        "type": "table",
+        "label": "Table A.1.1"
+      }
+    ],
+    "latency_ms": "2069.8",
+    "prompt_tokens": "1836",
+    "completion_tokens": "80",
+    "estimated_cost_usd": "0.000323"
+  },
+  {
+    "id": "TB2",
+    "category": "table",
+    "question": "Does ridge regression set weights to exactly zero?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "No, ridge regression does not set weights to exactly zero. As shown in Section 3.5 (PDF Page 17, Definition 3.5.1), ridge regression shrinks all weights smoothly towards zero and \"rarely sets any weight exactly to zero.\" This is also confirmed in Table 3.5.1 (PDF Page 18), which states under the property \"Sets weights exactly to zero\" that ridge is \"no\" while lasso is \"yes\".",
+    "sources": [
+      {
+        "section": "3.5 Regularisation",
+        "page": 18,
+        "type": "table",
+        "label": "Table 3.5.1"
+      },
+      {
+        "section": "3.5 Regularisation",
+        "page": 17,
+        "type": "text",
+        "label": ""
+      }
+    ],
+    "latency_ms": "1512.89",
+    "prompt_tokens": "1878",
+    "completion_tokens": "148",
+    "estimated_cost_usd": "0.00037"
+  },
+  {
+    "id": "TB3",
+    "category": "table",
+    "question": "In Table 7.2.1, how do bagging/random forest and gradient boosting differ in typical base learner depth and what each mainly reduces?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Table 7.2.1 in Section 7.2 (PDF page 35), bagging / random forest uses deep trees as typical base learners and mainly reduces variance, whereas gradient boosting uses shallow trees as typical base learners and mainly reduces bias.",
+    "sources": [
+      {
+        "section": "7.2 Ensemble Methods",
+        "page": 35,
+        "type": "table",
+        "label": "Table 7.2.1"
+      }
+    ],
+    "latency_ms": "5044.9",
+    "prompt_tokens": "1914",
+    "completion_tokens": "96",
+    "estimated_cost_usd": "0.000345"
+  },
+  {
+    "id": "TB4",
+    "category": "table",
+    "question": "According to Table 5.5.1, if both training error and validation error are high, what is the diagnosis and what remedies are listed?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Table 5.5.1 (Section 5.5 Diagnosing Problems, PDF Page 28), when both training error and validation error are high, the diagnosis is underfitting (high bias). The listed remedies are: richer features, more flexible model, less regularisation, and longer training.",
+    "sources": [
+      {
+        "section": "5.5 Diagnosing Problems",
+        "page": 28,
+        "type": "table",
+        "label": "Table 5.5.1"
+      }
+    ],
+    "latency_ms": "7450.65",
+    "prompt_tokens": "1696",
+    "completion_tokens": "107",
+    "estimated_cost_usd": "0.000319"
+  },
+  {
+    "id": "TB5",
+    "category": "table",
+    "question": "According to Table 6.1.1, which distance measure compares only direction and is typically used for documents and word or image embeddings?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Table 6.1.1 (Section 6.1, PDF page 30), the distance measure that compares only direction and is typically used for documents and word or image embeddings is the Cosine distance.",
+    "sources": [
+      {
+        "section": "6.1 k-Nearest Neighbours",
+        "page": 30,
+        "type": "table",
+        "label": "Table 6.1.1"
+      }
+    ],
+    "latency_ms": "1146.11",
+    "prompt_tokens": "1722",
+    "completion_tokens": "89",
+    "estimated_cost_usd": "0.000312"
+  },
+  {
+    "id": "F1",
+    "category": "figure",
+    "question": "Loan tree: income above 40k, debt ratio 0.5. Approve?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Section 7.1, Figure 7.1.1 (PDF page 33), for an income above 40k and a debt ratio of 0.5 (which is above 0.45), the decision tree rule specifies 'Reject'.",
+    "sources": [
+      {
+        "section": "7.1 Decision Trees",
+        "page": 33,
+        "type": "figure",
+        "label": "Figure 7.1.1"
+      }
+    ],
+    "latency_ms": "5500.7",
+    "prompt_tokens": "1984",
+    "completion_tokens": "101",
+    "estimated_cost_usd": "0.000358"
+  },
+  {
+    "id": "F2",
+    "category": "figure",
+    "question": "What is the exact fitted least-squares line equation shown inside Figure 3.2.1?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Section 3.2, PDF page 16, Figure 3.2.1, the exact fitted least-squares line equation is \\u0177 = 1.91x + 3.43.",
+    "sources": [
+      {
+        "section": "3.2 Fitting by Least Squares",
+        "page": 16,
+        "type": "figure",
+        "label": "Figure 3.2.1"
+      }
+    ],
+    "latency_ms": "1401.22",
+    "prompt_tokens": "1739",
+    "completion_tokens": "94",
+    "estimated_cost_usd": "0.000317"
+  },
+  {
+    "id": "F3",
+    "category": "figure",
+    "question": "In Figure 5.3.1, which classifier achieves the higher AUC on the test data, and what are the exact AUC values for both?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Section 5.3 (PDF Page 27, Figure 5.3.1), the k-NN classifier ($k=15$) achieves the higher AUC on the test data with an exact AUC value of 0.95. The logistic regression classifier achieves an exact AUC value of 0.86.",
+    "sources": [
+      {
+        "section": "5.3 Measuring Classification Performance",
+        "page": 27,
+        "type": "figure",
+        "label": "Figure 5.3.1"
+      }
+    ],
+    "latency_ms": "6996.98",
+    "prompt_tokens": "1755",
+    "completion_tokens": "112",
+    "estimated_cost_usd": "0.00033"
+  },
+  {
+    "id": "F4",
+    "category": "figure",
+    "question": "How many inputs, hidden units, outputs, and total learned parameters (including biases) are in Figure 8.1.1?",
+    "status_code": 200,
+    "passed": false,
+    "answer_ok": false,
+    "citation_ok": true,
+    "answer": "According to Section 8.1 (PDF Page 39, Figure 8.1.1), the fully connected network has three inputs, two hidden layers of four units each, two outputs, and a total of 46 learned parameters including biases.",
+    "sources": [
+      {
+        "section": "8.1 From Neurons to Networks",
+        "page": 39,
+        "type": "figure",
+        "label": "Figure 8.1.1"
+      }
+    ],
+    "latency_ms": "1334.89",
+    "prompt_tokens": "1977",
+    "completion_tokens": "96",
+    "estimated_cost_usd": "0.000354"
+  },
+  {
+    "id": "F5",
+    "category": "figure",
+    "question": "In Figure 1.5.1, where does the dashed 'new data' arrow go, and how many times is the final test set used?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Section 1.5, Figure 1.5.1 on PDF page 8, the dashed orange 'new data' arrow goes from 'Deploy & monitor' back up to 'Collect & clean data'. The final test set is used only once (after all tuning is complete).",
+    "sources": [
+      {
+        "section": "1.5 The Machine Learning Workflow",
+        "page": 8,
+        "type": "figure",
+        "label": "Figure 1.5.1"
+      }
+    ],
+    "latency_ms": "7680.02",
+    "prompt_tokens": "1938",
+    "completion_tokens": "104",
+    "estimated_cost_usd": "0.000353"
+  },
+  {
+    "id": "C1",
+    "category": "calculation",
+    "question": "House-price model: 70 m², 5 years old. Price?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Section 3.2 Fitting by Least Squares (PDF page 16, Worked Example), the house-price model learns an intercept of 40, a weight of 2.1 on area in square metres, and a weight of −1.5 on age in years (with prices in thousands of dollars). \n\nStep-by-step calculation:\n- Intercept: 40\n- Area term: 2.1 × 70 = 147\n- Age term: −1.5 × 5 = −7.5\n- Total prediction in thousands of dollars: 40 + 147 − 7.5 = 179.5\n\nThus, the predicted price is 179.5 thousand dollars ($179,500).",
+    "sources": [
+      {
+        "section": "3.2 Fitting by Least Squares",
+        "page": 16,
+        "type": "text",
+        "label": ""
+      }
+    ],
+    "latency_ms": "9645.63",
+    "prompt_tokens": "5906",
+    "completion_tokens": "441",
+    "estimated_cost_usd": "0.00115"
+  },
+  {
+    "id": "C2",
+    "category": "calculation",
+    "question": "Using the medical-test example from Section 2.2 (95% detection when ill, 5% false positive when healthy), if the disease affects 10% of people instead of 1%, what fraction or percentage of positive results are true cases?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "Using the medical-test example from Section 2.2 (PDF Page 11), if the disease affects 10% of a population of 10,000 people instead of 1%, about 1,000 people are ill and 950 of them test positive (1,000 * 0.95). Of the 9,000 healthy people, about 450 also test positive (9,000 * 0.05). Out of the total 1,400 positive results (950 + 450), the true cases amount to 950, which is approximately 67.9% (or about 68%).",
+    "sources": [
+      {
+        "section": "2.2 Probability and Uncertainty",
+        "page": 11,
+        "type": "text",
+        "label": ""
+      }
+    ],
+    "latency_ms": "9940.0",
+    "prompt_tokens": "4561",
+    "completion_tokens": "345",
+    "estimated_cost_usd": "0.000891"
+  },
+  {
+    "id": "C3",
+    "category": "calculation",
+    "question": "In the fraud detector example (100 truly fraudulent transactions), if the threshold is lowered and it now flags 300 transactions with 95 truly fraudulent, what are its precision, recall, and F1 score?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Section 5.3 (PDF Page 26, Table 5.3.2), precision is calculated as TP / (TP + FP) (or TP / flagged alarms), recall is calculated as TP / (TP + FN) (or truly positive cases found out of all true positives), and F1 score is the harmonic mean of precision and recall. Given 100 truly fraudulent transactions (actual positives), 300 flagged transactions (alarms), and 95 truly fraudulent among them (true positives):- Precision = 95 / 300 = 0.3167 (or 31.7%)- Recall = 95 / 100 = 0.9500 (or 95.0%)- F1 score = 2 * (0.3167 * 0.95) / (0.3167 + 0.95) ≈ 0.475 (or 47.5%)",
+    "sources": [
+      {
+        "section": "5.3 Measuring Classification Performance",
+        "page": 26,
+        "type": "text",
+        "label": ""
+      },
+      {
+        "section": "5.5 Diagnosing Problems",
+        "page": 28,
+        "type": "text",
+        "label": ""
+      },
+      {
+        "section": "5.3 Measuring Classification Performance",
+        "page": 26,
+        "type": "table",
+        "label": "Table 5.3.2"
+      }
+    ],
+    "latency_ms": "6821.99",
+    "prompt_tokens": "6406",
+    "completion_tokens": "488",
+    "estimated_cost_usd": "0.001254"
+  },
+  {
+    "id": "C4",
+    "category": "calculation",
+    "question": "Using the sigmoid formula (4.1.1), calculate sigmoid(0) and sigmoid(2).",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "Using the sigmoid formula (4.1.1), sigmoid(z) = 1 / (1 + e^(-z)) found in Section 4.1 on PDF Page 20:\n- For z = 0: sigmoid(0) = 1 / (1 + e^0) = 1 / (1 + 1) = 1 / 2 = 0.5\n- For z = 2: sigmoid(2) = 1 / (1 + e^(-2)) ≈ 1 / (1 + 0.135335) ≈ 0.8808",
+    "sources": [
+      {
+        "section": "4.1 Logistic Regression",
+        "page": 20,
+        "type": "formula",
+        "label": "(4.1.1)"
+      }
+    ],
+    "latency_ms": "18731.94",
+    "prompt_tokens": "6061",
+    "completion_tokens": "286",
+    "estimated_cost_usd": "0.001081"
+  },
+  {
+    "id": "C5",
+    "category": "calculation",
+    "question": "From the toy housing dataset in Table 1.2.1, what is the average price (in $1000 and dollars) of the houses that have 3 bedrooms?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "According to Table 1.2.1 in Section 1.2 (PDF Page 6), the houses with 3 bedrooms are House 2 (Price: 345 thousand dollars) and House 5 (Price: 268 thousand dollars). Calculating the average: (345 + 268) / 2 = 306.5. Therefore, the average price of the houses that have 3 bedrooms is 306.5 thousand dollars (or $306,500).",
+    "sources": [
+      {
+        "section": "1.2 Data, Features and Targets",
+        "page": 6,
+        "type": "table",
+        "label": "Table 1.2.1"
+      }
+    ],
+    "latency_ms": "16980.48",
+    "prompt_tokens": "6033",
+    "completion_tokens": "399",
+    "estimated_cost_usd": "0.001144"
+  },
+  {
+    "id": "N1",
+    "category": "not_in_book",
+    "question": "What is the exact second-order Hessian-based split gain formula used by XGBoost?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "I don't know — the book does not provide this information.",
+    "sources": [],
+    "latency_ms": "902.44",
+    "prompt_tokens": "1748",
+    "completion_tokens": "54",
+    "estimated_cost_usd": "0.000295"
+  },
+  {
+    "id": "N2",
+    "category": "not_in_book",
+    "question": "How does RLHF (Reinforcement Learning from Human Feedback) use PPO to align large language models?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "I don't know — the book does not provide this information.",
+    "sources": [],
+    "latency_ms": "1613.09",
+    "prompt_tokens": "2030",
+    "completion_tokens": "44",
+    "estimated_cost_usd": "0.000331"
+  },
+  {
+    "id": "N3",
+    "category": "not_in_book",
+    "question": "What dropout probability does ResNet-50 use before its final classification layer?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "I don't know — the book does not provide this information.",
+    "sources": [],
+    "latency_ms": "1696.6",
+    "prompt_tokens": "2569",
+    "completion_tokens": "54",
+    "estimated_cost_usd": "0.000418"
+  },
+  {
+    "id": "N4",
+    "category": "not_in_book",
+    "question": "How does LoRA (Low-Rank Adaptation) reduce GPU memory during fine-tuning?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "I don't know — the book does not provide this information.",
+    "sources": [],
+    "latency_ms": "1208.18",
+    "prompt_tokens": "1923",
+    "completion_tokens": "49",
+    "estimated_cost_usd": "0.000318"
+  },
+  {
+    "id": "N5",
+    "category": "not_in_book",
+    "question": "Who is the individual author of Machine Learning Essentials and in what city was NidusLab founded?",
+    "status_code": 200,
+    "passed": true,
+    "answer_ok": true,
+    "citation_ok": true,
+    "answer": "I don't know — the book does not provide this information.",
+    "sources": [],
+    "latency_ms": "1232.0",
+    "prompt_tokens": "2316",
+    "completion_tokens": "44",
+    "estimated_cost_usd": "0.000374"
+  }
+]
