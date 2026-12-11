@@ -18,6 +18,8 @@ __pycache__/
 
 # Not needed at runtime
 tests/
+run.ps1
+run.sh
 *.log
 NidusLab_AI_Software_Engineer_Intern_Task.pdf
 data/processed/eval_results.json

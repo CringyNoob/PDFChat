@@ -15,7 +15,35 @@ A strictly grounded Python + FastAPI question-answering system built for [`Machi
 
 ## 2. Quickstart (Local Setup)
 
-### Step 1: Create Virtual Environment & Install Dependencies (Python 3.12 recommended)
+### Option A: One-Command Local Script (Recommended)
+Run everything in one step—creating `.venv`, installing `requirements.txt`, checking `.env`, verifying/building the PDF index, running all `33` unit tests + offline `Recall@4`, and launching the FastAPI server:
+
+```powershell
+# Windows (PowerShell):
+.\run.ps1
+
+# Useful options:
+.\run.ps1 -Port 8080 -Reload   # Use port 8080 with hot-reload for local dev
+.\run.ps1 -Rebuild             # Force rebuild chunks.json + chunks.faiss from the PDF
+.\run.ps1 -SkipTests           # Skip pytest & retrieval check for faster restarts
+.\run.ps1 -NoServer            # Run setup + tests + Recall@4 only (do not start uvicorn)
+```
+
+```bash
+# macOS / Linux (Bash):
+chmod +x run.sh
+./run.sh
+
+# Same options:
+./run.sh --port 8080 --reload
+./run.sh --rebuild
+./run.sh --skip-tests
+./run.sh --no-server
+```
+
+### Option B: Manual Step-by-Step Setup
+
+#### Step 1: Create Virtual Environment & Install Dependencies (Python 3.12 recommended)
 ```powershell
 python -m venv .venv
 # Windows PowerShell:
@@ -26,7 +54,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### Step 2: Configure Environment Variables
+#### Step 2: Configure Environment Variables
 Copy [`.env.example`](.env.example) to `.env` (gitignored) and set your Gemini API key:
 ```powershell
 Copy-Item .env.example .env
@@ -34,7 +62,7 @@ Copy-Item .env.example .env
 # GEMINI_API_KEY=your_actual_key_here
 ```
 
-### Step 3: Inspect Extraction or Rebuild the Index (Optional — pre-built index included)
+#### Step 3: Inspect Extraction or Rebuild the Index (Optional — pre-built index included)
 Pre-built [`data/processed/figure_descriptions.json`](data/processed/figure_descriptions.json), [`data/processed/chunks.json`](data/processed/chunks.json) (144 chunks), and [`data/index/chunks.faiss`](data/index/chunks.faiss) are included so the server starts immediately. To inspect or rebuild from `Machine_Learning_Essentials.pdf`:
 ```powershell
 # Inspect extracted tables, figures, formulas, and page blocks:
@@ -47,7 +75,7 @@ python -m app.ingestion.build_index
 python -m app.ingestion.build_index --refresh-figures
 ```
 
-### Step 4: Run the FastAPI Server
+#### Step 4: Run the FastAPI Server
 ```powershell
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 # Note: On Windows, if port 8000 is temporarily reserved after stopping Docker Desktop, use --port 8080.
@@ -56,7 +84,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 - **Health Check**: `GET http://127.0.0.1:8000/health`
 - **OpenAPI Docs**: `http://127.0.0.1:8000/docs`
 
-### Step 5: Query `POST /ask`
+#### Step 5: Query `POST /ask`
 The `POST /ask` endpoint strictly obeys the NidusLab assessment contract:
 ```bash
 curl -X POST http://127.0.0.1:8000/ask \
@@ -135,17 +163,61 @@ After the initial build passed baseline checks, hands-on interactive testing exp
 
 ---
 
-## 5. Bonus Features Included
+## 5. Running with Docker (`Dockerfile` & Docker Compose)
 
-- **Interactive Split-Pane Web UI (`GET /`)**: Client-side empty-input guard, multi-turn conversation memory (forwarded via `history` with New Chat reset), Server-Sent Events streaming (`POST /ask/stream`), clickable citation chips that display the exact cropped 300-DPI figure PNG (`/figures/{filename}`) or extracted Markdown table (`/api/preview/{type}/{label}`) alongside the answer, and live latency/token/cost badges (also returned via `X-Latency-Ms`, `X-Prompt-Tokens`, `X-Completion-Tokens`, and `X-Estimated-Cost-USD` headers on `POST /ask` without modifying the required JSON body).
-- **Docker Containerization** ([`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml), [`.dockerignore`](.dockerignore)): Production non-root (`appuser`) image with pre-warmed `BAAI/bge-small-en-v1.5` ONNX embedding cache, baked default tuning (`RETRIEVAL_TOP_K=4`, `GEMINI_MODEL=gemini-3.5-flash-lite`), and built-in `HEALTHCHECK` against `GET /health`:
-  ```bash
-  docker compose up --build -d
-  ```
+The [`Dockerfile`](Dockerfile) builds a self-contained, non-root (`appuser`) production image on `python:3.12-slim` that pre-warms the local `BAAI/bge-small-en-v1.5` ONNX embedding cache at build time, packages the pre-built index and figure descriptions, sets default tuning (`RETRIEVAL_TOP_K=4`, `GEMINI_MODEL=gemini-3.5-flash-lite`), and registers a built-in `HEALTHCHECK` against `GET /health`. Your `GEMINI_API_KEY` is never baked into the image—it is injected at runtime.
+
+### Option A: Using `Dockerfile` Directly (`docker build` & `docker run`)
+```powershell
+# 1. Make sure .env exists with your GEMINI_API_KEY (copied from .env.example):
+Copy-Item .env.example .env
+
+# 2. Build the Docker image from Dockerfile:
+docker build -t niduslab-pdf-chatbot:latest .
+# (Windows TLS/proxy note: if BuildKit metadata fetch fails with x509, pull base first:)
+# docker pull python:3.12-slim
+# docker build --pull=false -t niduslab-pdf-chatbot:latest .
+
+# 3. Run the container (reads GEMINI_API_KEY from .env and exposes port 8000):
+docker run -d --name niduslab-pdf-chatbot -p 8000:8000 --env-file .env niduslab-pdf-chatbot:latest
+
+# Or pass the API key directly without an env file (or map a different host port like 8080):
+# docker run --rm -p 8080:8000 -e GEMINI_API_KEY="your_key_here" niduslab-pdf-chatbot:latest
+
+# 4. Verify container health and query the API:
+docker ps --filter name=niduslab-pdf-chatbot
+curl http://127.0.0.1:8000/health
+curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" \
+  -d '{"question": "Which algorithms are slow to scale to big data?"}'
+
+# 5. View logs or stop & remove the container:
+docker logs -f niduslab-pdf-chatbot
+docker stop niduslab-pdf-chatbot && docker rm niduslab-pdf-chatbot
+```
+
+### Option B: Using Docker Compose ([`docker-compose.yml`](docker-compose.yml))
+```powershell
+# Build and start in detached mode (automatically reads .env):
+docker compose up --build -d
+
+# Check health status and stream logs:
+docker compose ps
+docker compose logs -f
+
+# Stop and remove the container and network:
+docker compose down
+```
 
 ---
 
-## 6. Running Automated Tests & Benchmarks
+## 6. Bonus Features Included
+
+- **Interactive Split-Pane Web UI (`GET /`)**: Client-side empty-input guard, multi-turn conversation memory (forwarded via `history` with New Chat reset), Server-Sent Events streaming (`POST /ask/stream`), clickable citation chips that display the exact cropped 300-DPI figure PNG (`/figures/{filename}`) or extracted Markdown table (`/api/preview/{type}/{label}`) alongside the answer, and live latency/token/cost badges (also returned via `X-Latency-Ms`, `X-Prompt-Tokens`, `X-Completion-Tokens`, and `X-Estimated-Cost-USD` headers on `POST /ask` without modifying the required JSON body).
+- **Production Docker Container**: Pre-warmed `fastembed` cache, non-root execution, and automated `HEALTHCHECK` (see Section 5).
+
+---
+
+## 7. Running Automated Tests & Benchmarks
 
 ```powershell
 # Run all 33 unit & integration tests:
@@ -160,7 +232,7 @@ python -m scripts.evaluate --mode live --delay 4.5
 
 ---
 
-## 7. What Does Not Work Well Yet (Honest Limitations)
+## 8. What Does Not Work Well Yet (Honest Limitations)
 
 - **Cross-Page Definitions**: A few blocks span a PDF page boundary (for example, `Definition 7.2.1` begins at the bottom of PDF p. 34 and finishes at the top of p. 35). Because chunks are strictly bounded to a single PDF page to guarantee exact 1-based `page` citations, the continuation sentence sits in p. 35's prose chunk (mitigated when hybrid search retrieves adjacent chunks, though single-chunk reads see only p. 34).
 - **Extreme Multi-Character Phonetic Misspellings**: `normalize_query()` reliably corrects typical 1–2 character typos (`lekege` -> `leakage`, `smothing` -> `smoothing`, `overfiting` -> `overfitting`), whereas heavily respelled short words below the `0.75` edit-similarity threshold (e.g., `"bayz"` for `"bayes"`, ratio `0.67`) are intentionally left untouched to prevent false-snapping out-of-book acronyms (`lora`, `rlhf`), relying on surrounding normalized keywords in the query.
