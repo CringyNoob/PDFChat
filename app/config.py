@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     pdf_path: str = "Machine_Learning_Essentials.pdf"
     data_dir: str = "data"
-    retrieval_top_k: int = 6
+    retrieval_top_k: int = 4
     max_question_length: int = 2000
     llm_timeout_seconds: int = 30
     llm_max_retries: int = 2

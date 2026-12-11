@@ -155,7 +155,7 @@ class QAEngine:
                 if "PerDay" in err_text or "404 NOT_FOUND" in err_text:
                     break
                 if attempt < self.max_retries:
-                    time.sleep(1.5 * (2**attempt))
+                    time.sleep(0.6 * (2**attempt))
         raise LLMServiceError(f"Gemini API request failed: {last_exc}") from last_exc
 
     def answer_with_telemetry(self, question: str) -> tuple[AskResponse, UsageMetrics]:
@@ -183,6 +183,7 @@ class QAEngine:
             system_instruction=SYSTEM_PROMPT,
             temperature=0.0,
             tools=[MATH_TOOL_DECLARATION],
+            thinking_config=types.ThinkingConfig(thinking_level="MINIMAL"),
         )
 
         contents: list[Any] = [user_prompt]

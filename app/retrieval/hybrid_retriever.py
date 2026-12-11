@@ -1,5 +1,6 @@
 """Hybrid retriever combining FAISS dense vectors, BM25 lexical scoring, and RRF."""
 
+import difflib
 import json
 import os
 import re
@@ -25,6 +26,21 @@ EXPLICIT_EQ_RE = re.compile(r"\(((?:[1-9]|A)\.\d+\.\d+)\)")
 EXPLICIT_SECTION_RE = re.compile(r"\b(?:Section\s+)?((?:[1-9]|A)\.\d+)\b", re.IGNORECASE)
 EXPLICIT_PAGE_RE = re.compile(r"\bpage\s+(\d{1,2})\b", re.IGNORECASE)
 EXPLICIT_DEF_RE = re.compile(r"\bDefinition\s+((?:[1-9]|A)\.\d+\.\d+)\b", re.IGNORECASE)
+
+ML_ABBREVIATIONS: dict[str, str] = {
+    "ml": "machine learning",
+    "dl": "deep learning",
+    "nn": "neural network",
+    "cv": "cross-validation",
+    "knn": "k-nn",
+}
+
+FUZZY_STOPWORDS: set[str] = {
+    "what", "when", "where", "which", "does", "dont", "cant", "wont",
+    "with", "from", "this", "that", "have", "about", "explain",
+    "difference", "between", "calculate", "compute", "predict",
+    "approve", "reject", "true", "false", "fine", "tune", "finetune",
+}
 
 
 class RetrievedChunk(BaseModel):
@@ -109,6 +125,40 @@ class HybridRetriever:
 
         tokenized_corpus = [tokenize_for_bm25(c.text) for c in chunks]
         self._bm25 = BM25Okapi(tokenized_corpus)
+        self._corpus_vocab = sorted(
+            {
+                tok
+                for c in chunks
+                for tok in tokenize_for_bm25(c.raw_content)
+                if tok.isalpha() and len(tok) >= 4
+            }
+        )
+        self._corpus_vocab_set = set(self._corpus_vocab)
+
+    def normalize_query(self, question: str) -> str:
+        """Expand ML shorthand and fuzzy-correct typos against the textbook vocabulary."""
+        tokens = re.findall(
+            r"[A-Za-z0-9]+(?:[.\-/][A-Za-z0-9]+)*|[^\sA-Za-z0-9]+", question
+        )
+        normalized: list[str] = []
+        for tok in tokens:
+            low = tok.lower()
+            if low in ML_ABBREVIATIONS:
+                normalized.append(ML_ABBREVIATIONS[low])
+            elif (
+                low.isalpha()
+                and len(low) >= 4
+                and low not in self._corpus_vocab_set
+                and low not in FUZZY_STOPWORDS
+            ):
+                cutoff = 0.80 if len(low) == 4 else 0.75
+                matches = difflib.get_close_matches(
+                    low, self._corpus_vocab, n=1, cutoff=cutoff
+                )
+                normalized.append(matches[0] if matches else tok)
+            else:
+                normalized.append(tok)
+        return " ".join(normalized)
 
     @classmethod
     def from_disk(
@@ -169,10 +219,11 @@ class HybridRetriever:
         if n_chunks == 0:
             return []
 
+        search_query = self.normalize_query(question)
         pool = min(candidate_pool, n_chunks)
 
         # 1. Dense FAISS cosine search
-        query_vec = self.embedder.embed_query(question)
+        query_vec = self.embedder.embed_query(search_query)
         dense_scores_arr, dense_indices_arr = self.faiss_index.search(query_vec, pool)
         dense_ranks: dict[int, int] = {}
         dense_scores: dict[int, float] = {}
@@ -185,7 +236,7 @@ class HybridRetriever:
                 dense_scores[idx] = float(score)
 
         # 2. Sparse BM25 lexical search
-        q_tokens = tokenize_for_bm25(question)
+        q_tokens = tokenize_for_bm25(search_query)
         bm25_all = self._bm25.get_scores(q_tokens) if q_tokens else np.zeros(n_chunks)
         bm25_order = np.argsort(-bm25_all)[:pool]
         bm25_ranks: dict[int, int] = {}
@@ -197,7 +248,7 @@ class HybridRetriever:
                 bm25_scores[idx] = score_val
 
         # 3. Explicit reference pinning
-        pinned = self._find_pinned_indices(question)
+        pinned = self._find_pinned_indices(search_query)
 
         # 4. Reciprocal Rank Fusion (RRF)
         candidate_indices = set(dense_ranks.keys()) | set(bm25_ranks.keys()) | pinned

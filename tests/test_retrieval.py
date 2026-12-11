@@ -50,3 +50,21 @@ def test_hybrid_retriever_hits_ground_truth_in_top_k(
         f"Expected ({expected_page}, {expected_type}, {expected_label!r}) for {query!r}; "
         f"got {[(h.chunk.page, h.chunk.type, h.chunk.label) for h in hits]}"
     )
+
+
+def test_typo_and_incomplete_query_normalization(retriever: HybridRetriever) -> None:
+    # Severe typos + ML abbreviation should still retrieve Definition 5.1.2 (PDF p. 24)
+    norm = retriever.normalize_query("wat is data lekege in ml")
+    assert "leakage" in norm
+    assert "machine learning" in norm
+    hits = retriever.retrieve("wat is data lekege in ml", top_k=4)
+    assert any(h.chunk.page == 24 for h in hits)
+
+    # Laplace smoothing typo should retrieve PDF p. 31
+    hits_lap = retriever.retrieve("explan laplas smothing in naiv bayz", top_k=4)
+    assert any(h.chunk.page == 31 for h in hits_lap)
+
+    # Out-of-book terms must NOT falsely snap to unrelated textbook words
+    norm_oob = retriever.normalize_query("how dose lora finetun rlhf llm")
+    assert "lora" in norm_oob
+    assert "rlhf" in norm_oob
